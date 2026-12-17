@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Дракончик</string>
+    <string name="widget_desc">Интерактивный пиксельный дракончик на главном экране</string>
+</resources>

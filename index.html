@@ -1,0 +1,2553 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Дракончик Виджет — Пиксель-арт, Друзья и Возраст</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0b1120 70%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .widget-shadow {
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .btn-tap:active {
+      transform: scale(0.96);
+    }
+    #sceneCanvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+      cursor: grab;
+    }
+    #sceneCanvas.dragging {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-teal-500/30">
+  <div class="max-w-5xl mx-auto px-4 py-6 md:py-10">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+          Дракончик Виджет
+        </h1>
+        <p class="text-sm text-slate-400 mt-0.5">
+          Тапните по дракончику, чтобы он упал и поругался, или зажмите и перетащите его по экрану
+        </p>
+      </div>
+      <button
+        id="soundToggleBtn"
+        type="button"
+        class="btn-tap px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer"
+      >
+        🔊 Звук: Вкл
+      </button>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left: Android Home Screen Widget Preview -->
+      <section class="lg:col-span-6 flex flex-col items-center space-y-4">
+        <div class="w-full max-w-md rounded-[2rem] bg-slate-900/90 p-4 sm:p-5 border border-slate-700/70 shadow-2xl">
+          <!-- Fake Phone Status Bar -->
+          <div class="flex items-center justify-between text-xs text-slate-300 font-medium px-2 mb-3">
+            <span id="phoneClockTop">00:00</span>
+            <span class="text-[11px] text-slate-400">Рабочий стол Android</span>
+            <span>🔋 94%</span>
+          </div>
+
+          <!-- Active Owner Switcher Banner -->
+          <div class="flex items-center justify-between gap-2 px-1 mb-2">
+            <span id="viewingOwnerLabel" class="text-xs font-bold text-teal-300">
+              🐉 Мой дракончик
+            </span>
+            <button
+              id="btnBackToMine"
+              type="button"
+              class="hidden px-2.5 py-1 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/40 text-[11px] font-bold text-teal-200 transition cursor-pointer"
+            >
+              ← Вернуться к моему
+            </button>
+          </div>
+
+          <!-- The 4x3 Android Widget -->
+          <div class="widget-shadow rounded-[22px] bg-[#1A1F2E] p-3 transition-all">
+            <!-- Widget Header -->
+            <div class="flex items-center justify-between px-1 mb-2 gap-1">
+              <div class="flex items-center gap-1.5 text-xs font-bold text-slate-200 truncate">
+                <span id="widgetTimeLabel">00:00</span>
+                <span class="text-slate-500">•</span>
+                <span id="widgetSeasonLabel">Зима</span>
+                <span class="text-slate-500">•</span>
+                <span id="widgetPhaseLabel" class="text-slate-400 font-medium">Ночь</span>
+                <span class="text-slate-500">•</span>
+                <span id="widgetAgeBadge" class="text-amber-300 font-semibold">⏳ 0д 0ч</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span
+                  id="widgetActivityBadge"
+                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-200 border border-slate-700"
+                >
+                  🏠 Дома
+                </span>
+                <span
+                  id="widgetMoodBadge"
+                  class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/20 text-teal-300"
+                >
+                  Весёлый
+                </span>
+              </div>
+            </div>
+
+            <!-- Pixel Art Canvas Scene -->
+            <div class="relative w-full aspect-[2/1] rounded-2xl overflow-hidden bg-slate-950 border border-slate-800">
+              <canvas id="sceneCanvas" class="w-full h-full block"></canvas>
+              <div
+                id="scoldBubble"
+                class="pointer-events-none absolute px-2.5 py-1 rounded-xl bg-rose-950/90 border border-rose-400/70 text-rose-100 text-[11px] font-bold opacity-0 transition-opacity duration-200 whitespace-nowrap shadow-lg"
+                style="left: 50%; top: 14%; transform: translateX(-50%);"
+              ></div>
+              <div
+                id="actionToast"
+                class="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-950/80 text-white text-xs font-semibold opacity-0 transition-opacity duration-300 whitespace-nowrap"
+              ></div>
+            </div>
+
+            <!-- Stat Chips -->
+            <div class="flex items-center justify-center gap-4 my-2.5 text-xs font-semibold text-slate-300">
+              <span id="chipHunger">🍖 80%</span>
+              <span id="chipThirst">💧 80%</span>
+              <span id="chipFun">🎾 80%</span>
+            </div>
+
+            <!-- Care Buttons -->
+            <div class="grid grid-cols-3 gap-2">
+              <button
+                id="btnFeed"
+                type="button"
+                class="btn-tap py-2.5 rounded-xl bg-[#2EC4B6] hover:bg-[#26b0a3] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
+              >
+                Кормить
+              </button>
+              <button
+                id="btnDrink"
+                type="button"
+                class="btn-tap py-2.5 rounded-xl bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
+              >
+                Поить
+              </button>
+              <button
+                id="btnPlay"
+                type="button"
+                class="btn-tap py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
+              >
+                Играть
+              </button>
+            </div>
+          </div>
+
+          <!-- App Icons Row on Fake Home Screen -->
+          <div class="grid grid-cols-4 gap-3 mt-5 px-2 opacity-60">
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-10 h-10 rounded-xl bg-emerald-600/40 border border-emerald-400/30 flex items-center justify-center text-lg">📞</div>
+              <span class="text-[10px] text-slate-400">Телефон</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-10 h-10 rounded-xl bg-sky-600/40 border border-sky-400/30 flex items-center justify-center text-lg">💬</div>
+              <span class="text-[10px] text-slate-400">Чат</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-10 h-10 rounded-xl bg-amber-600/40 border border-amber-400/30 flex items-center justify-center text-lg">📷</div>
+              <span class="text-[10px] text-slate-400">Камера</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <div class="w-10 h-10 rounded-xl bg-indigo-600/40 border border-indigo-400/30 flex items-center justify-center text-lg">⚙️</div>
+              <span class="text-[10px] text-slate-400">Настройки</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Friends Radar & Add Friend Card -->
+        <div class="w-full max-w-md rounded-2xl bg-slate-900/80 border border-slate-800 p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">Друзья и их дракончики</h2>
+              <p class="text-[11px] text-slate-400">Нажмите на друга, чтобы заглянуть к его питомцу</p>
+            </div>
+            <span id="friendsCountBadge" class="px-2 py-0.5 rounded-full bg-slate-800 text-[11px] font-bold text-slate-300">3</span>
+          </div>
+
+          <!-- Add Friend Form -->
+          <form id="addFriendForm" class="flex flex-wrap sm:flex-nowrap gap-2 mb-3">
+            <input
+              id="friendNameInput"
+              type="text"
+              maxlength="18"
+              placeholder="Имя друга..."
+              class="flex-1 min-w-[120px] px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-teal-400"
+            />
+            <select
+              id="friendActivitySelect"
+              class="px-2.5 py-2 rounded-xl bg-slate-950/80 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-teal-400"
+            >
+              <option value="INDOOR">🏠 Дома</option>
+              <option value="WALKING">🚶 Идёт</option>
+              <option value="FLYING">🚗 В пути</option>
+              <option value="OUTDOOR_IDLE">🌿 На улице</option>
+            </select>
+            <button
+              type="submit"
+              class="btn-tap px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold transition cursor-pointer shrink-0"
+            >
+              + Добавить
+            </button>
+          </form>
+
+          <!-- Friends List -->
+          <div id="friendsList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- Right: Stats, Motion/Location & Time/Season Simulator -->
+      <section class="lg:col-span-6 space-y-4">
+        <!-- Pet Status Card -->
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 id="statsCardTitle" class="text-base font-bold text-white">Состояние дракончика</h2>
+              <p id="lastActionLabel" class="text-xs text-slate-400 mt-0.5">Дракончик отдыхает дома!</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-1.5">
+              <button
+                id="btnCycleRoutine"
+                type="button"
+                class="btn-tap px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-teal-300 transition cursor-pointer"
+              >
+                🎲 Занятие
+              </button>
+              <button
+                id="btnGameFireflies"
+                type="button"
+                class="btn-tap px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-yellow-300 transition cursor-pointer"
+              >
+                ✨ Светлячки
+              </button>
+              <button
+                id="btnGameSnowballs"
+                type="button"
+                class="btn-tap px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition cursor-pointer"
+              >
+                ❄️ Снежки
+              </button>
+              <button
+                id="btnPassTime"
+                type="button"
+                class="btn-tap px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-amber-300 transition cursor-pointer"
+              >
+                ⏩ Прошёл 1 час
+              </button>
+            </div>
+          </div>
+
+          <!-- Lifetime / Age Counter Banner -->
+          <div class="mb-4 px-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] text-slate-400">Сколько живёт (с установки)</div>
+              <div id="petAgeFullLabel" class="text-sm font-bold text-amber-300">0 дн. 0 ч. 0 мин.</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] text-slate-500">Дата установки</div>
+              <div id="petInstallDateLabel" class="text-[11px] font-medium text-slate-300">—</div>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <span class="text-slate-300">🍖 Сытость</span>
+                <span id="barHungerText" class="text-teal-300">80%</span>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div id="barHunger" class="h-full bg-[#2EC4B6] rounded-full transition-all duration-300" style="width: 80%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <span class="text-slate-300">💧 Жажда</span>
+                <span id="barThirstText" class="text-blue-300">80%</span>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div id="barThirst" class="h-full bg-[#3B82F6] rounded-full transition-all duration-300" style="width: 80%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1">
+                <span class="text-slate-300">🎾 Радость</span>
+                <span id="barFunText" class="text-amber-300">80%</span>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div id="barFun" class="h-full bg-[#F59E0B] rounded-full transition-all duration-300" style="width: 80%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mood Legend -->
+          <div class="mt-4 pt-3 border-t border-slate-800 grid grid-cols-3 gap-2 text-center text-[11px]">
+            <div class="p-2 rounded-xl bg-teal-500/10 border border-teal-500/20">
+              <div class="font-bold text-teal-300">Весёлый</div>
+              <div class="text-slate-400">Изумрудный окрас</div>
+            </div>
+            <div class="p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
+              <div class="font-bold text-indigo-300">Грустный</div>
+              <div class="text-slate-400">Синий окрас</div>
+            </div>
+            <div class="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20">
+              <div class="font-bold text-rose-300">Злой</div>
+              <div class="text-slate-400">Алый окрас</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phone Context: Indoor / Walking / Riding -->
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">Где телефон и как движется</h2>
+              <p id="gpsStatusLabel" class="text-[11px] text-slate-400 mt-0.5">
+                Выберите режим или включите GPS-датчик скорости
+              </p>
+            </div>
+            <button
+              id="btnAutoGps"
+              type="button"
+              class="btn-tap px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition cursor-pointer"
+            >
+              📡 Авто (GPS)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button data-activity="INDOOR" type="button" class="activity-btn py-2 px-2 rounded-xl text-xs font-semibold border cursor-pointer transition">
+              🏠 В помещении
+            </button>
+            <button data-activity="OUTDOOR_IDLE" type="button" class="activity-btn py-2 px-2 rounded-xl text-xs font-semibold border cursor-pointer transition">
+              🌿 На улице
+            </button>
+            <button data-activity="WALKING" type="button" class="activity-btn py-2 px-2 rounded-xl text-xs font-semibold border cursor-pointer transition">
+              🚶 Идёт
+            </button>
+            <button data-activity="FLYING" type="button" class="activity-btn py-2 px-2 rounded-xl text-xs font-semibold border cursor-pointer transition">
+              🚗 Едет (летит)
+            </button>
+          </div>
+        </div>
+
+        <!-- Wardrobe & Room Decor -->
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">Гардероб и декор</h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">Погладьте дракончика по голове, чтобы он замурлыкал 💖</p>
+            </div>
+          </div>
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap gap-1.5">
+              <button data-acc="auto" type="button" class="acc-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition">✨ Авто</button>
+              <button data-acc="scarf" type="button" class="acc-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition">🧣 Шарф</button>
+              <button data-acc="hat" type="button" class="acc-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition">👒 Шляпа</button>
+              <button data-acc="glasses" type="button" class="acc-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition">🕶️ Очки</button>
+              <button data-acc="crown" type="button" class="acc-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition">👑 Корона</button>
+              <button data-acc="none" type="button" class="acc-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition">Без</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-800/80">
+              <button id="btnDecorGarland" type="button" class="decor-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition">✨ Гирлянда</button>
+              <button id="btnDecorPoster" type="button" class="decor-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition">🖼️ Постер</button>
+              <button id="btnDecorLamp" type="button" class="decor-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition">💡 Лампа</button>
+              <button id="btnToggleStorm" type="button" class="decor-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition">⛈️ Гроза</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Time & Season Simulator -->
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">Часы и погода</h2>
+              <p id="realWeatherLabel" class="text-[11px] text-slate-400 mt-0.5">Погода: по сезону (нажмите «Погода по GPS» для реальной)</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                id="btnLiveWeather"
+                type="button"
+                class="btn-tap px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300 transition cursor-pointer"
+              >
+                🌦️ Погода по GPS
+              </button>
+              <div class="inline-flex rounded-xl bg-slate-800 p-1 text-xs font-semibold">
+              <button
+                id="modeRealBtn"
+                type="button"
+                class="px-3 py-1 rounded-lg bg-teal-500 text-slate-950 transition cursor-pointer"
+              >
+                Часы устройства
+              </button>
+              <button
+                id="modeManualBtn"
+                type="button"
+                class="px-3 py-1 rounded-lg text-slate-300 hover:text-white transition cursor-pointer"
+              >
+                Тест вручную
+              </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="manualControls" class="space-y-4 opacity-50 pointer-events-none transition-opacity">
+            <div>
+              <div class="flex justify-between text-xs font-semibold mb-1.5">
+                <span class="text-slate-300">Время суток (час)</span>
+                <span id="hourSliderLabel" class="text-teal-300">07:00</span>
+              </div>
+              <input
+                id="hourSlider"
+                type="range"
+                min="0"
+                max="23"
+                value="7"
+                class="w-full accent-teal-400 cursor-pointer"
+              />
+              <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                <span>00:00 Ночь</span>
+                <span>07:00 Утро</span>
+                <span>13:00 День</span>
+                <span>19:00 Вечер</span>
+                <span>23:00</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs font-semibold text-slate-300 mb-2">Время года (погода)</div>
+              <div class="grid grid-cols-4 gap-2">
+                <button data-season="WINTER" type="button" class="season-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 cursor-pointer">❄️ Зима</button>
+                <button data-season="SPRING" type="button" class="season-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 cursor-pointer">🌸 Весна</button>
+                <button data-season="SUMMER" type="button" class="season-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 cursor-pointer">☀️ Лето</button>
+                <button data-season="AUTUMN" type="button" class="season-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 cursor-pointer">🍂 Осень</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between">
+            <span class="text-xs text-slate-400">Показатели снижаются плавно (~4–5% в час)</span>
+            <button
+              id="btnReset"
+              type="button"
+              class="text-xs font-semibold text-slate-400 hover:text-white underline cursor-pointer"
+            >
+              Сбросить
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'dino_pet_widget_state_v5';
+      const PW = 240;
+      const PH = 120;
+
+      const SEASONS = {
+        WINTER: { label: 'Зима' },
+        SPRING: { label: 'Весна' },
+        SUMMER: { label: 'Лето' },
+        AUTUMN: { label: 'Осень' }
+      };
+
+      const ACTIVITIES = {
+        INDOOR: { badge: '🏠 Дома', friendLabel: 'Дома' },
+        OUTDOOR_IDLE: { badge: '🌿 На улице', friendLabel: 'На улице' },
+        WALKING: { badge: '🚶 Идёт', friendLabel: 'Идёт пешком' },
+        FLYING: { badge: '✈️ Летит', friendLabel: 'В пути (летит)' }
+      };
+
+      const SCOLD_LINES = [
+        '💢 #@$%! Осторожнее!',
+        '🔥 Ай! Я вообще-то дракон!',
+        '💢 Р-р-р! Не толкайся!',
+        '⚡ Эй! Больно же!'
+      ];
+
+      const HOUR_MS = 3_600_000;
+      const DAY_MS = 86_400_000;
+
+      const defaultFriends = () => {
+        const now = Date.now();
+        return [
+          { id: 'f1', name: 'Алина', hunger: 88, thirst: 76, funLevel: 92, activity: 'FLYING', installedAt: now - 12 * DAY_MS - 5 * HOUR_MS, bonusHours: 0, lastActionText: 'Едет по делам — дракончик летит!' },
+          { id: 'f2', name: 'Макс', hunger: 48, thirst: 52, funLevel: 60, activity: 'INDOOR', installedAt: now - 5 * DAY_MS - 14 * HOUR_MS, bonusHours: 0, lastActionText: 'Отдыхает дома, немного проголодался' },
+          { id: 'f3', name: 'Соня', hunger: 76, thirst: 82, funLevel: 84, activity: 'WALKING', installedAt: now - 19 * DAY_MS - 2 * HOUR_MS, bonusHours: 0, lastActionText: 'Прогуливается пешком' }
+        ];
+      };
+
+      const defaultState = () => ({
+        myPet: {
+          hunger: 82,
+          thirst: 78,
+          funLevel: 85,
+          activity: 'INDOOR',
+          installedAt: Date.now(),
+          bonusHours: 0,
+          lastActionText: 'Дракончик отдыхает дома!'
+        },
+        accessory: 'auto',
+        decor: { garland: true, poster: true, lampOn: true },
+        friends: defaultFriends(),
+        viewingFriendId: null
+      });
+
+      let appState = loadState();
+      let useRealTime = true;
+      let manualHour = 7;
+      let manualSeason = getSeasonFromMonth(new Date().getMonth());
+      let soundEnabled = true;
+      let audioCtx = null;
+      let gpsWatchId = null;
+      let gpsAutoActive = false;
+
+      // Interactive dragon position & physics state (in pixel buffer coordinates)
+      let petX = PW * 0.52;
+      let petY = PH * 0.68;
+      const groundY = PH * 0.68;
+      let fallTimer = 0;       // > 0 when dragon fell over & scolding
+      let isPickedUp = false;  // true while long-press / dragging
+      let pointerDown = false;
+      let pointerMoved = false;
+      let downX = 0;
+      let downY = 0;
+      let holdTimer = null;
+      let dropVelocity = 0;
+      let pickedUpAt = 0;
+      let pendingQuickDropFall = false;
+      let fallReason = 'scold';
+      let fireFuel = 75;        // 0..100 (burns down slowly; when 0 dragon relights!)
+      let fireIgnited = false;  // true once fireplace catches fire during LIGHTING_FIRE
+      let woodSupply = 3;       // 0..5 logs (when 0 dragon chops outside window!)
+      let plantBloomTimer = 0;  // > 0 means cactus has blooming flowers!
+      let petHappyTimer = 0;    // > 0 means dragon was just petted and squints happily
+      let petStrokeDist = 0;
+      let lastHoverX = 0;
+      let lastHoverY = 0;
+      let lastDragX = 0;
+      let lastDragY = 0;
+      let smoothHoldDist = 0;
+      let rockedHappy = false;
+      let isStorm = false;
+      let isRaining = false;
+      let realWeatherText = '';
+      let lightningFlash = 0;
+      let miniGame = { active: false, type: 'FIREFLIES', timer: 0, score: 0, targets: [] };
+
+      let homeRoutine = 'CLEANING'; // IDLE | CLEANING | DANCING | COOKING | WATERING_PLANT | WINDOW_WATCH | LIGHTING_FIRE | CHOPPING_WOOD | READING_COCOA | SLEEPING
+      let routineTimer = 11.0;
+      const HOME_ROUTINE_LABELS = {
+        IDLE: 'Гуляет по комнате',
+        CLEANING: '🧹 Убирается (костюм горничной)',
+        COOKING: '🍳 Готовит у очага',
+        WATERING_PLANT: '🪴 Поливает кактус',
+        WINDOW_WATCH: '🌩️ Смотрит на погоду за окном',
+        LIGHTING_FIRE: '🔥 Разжигает камин',
+        CHOPPING_WOOD: '🪓 Колет дрова за окном',
+        DANCING: '💃 Танцует',
+        READING_COCOA: '☕ Читает сидя с какао',
+        SLEEPING: '😴 Спит под пледом'
+      };
+
+      const reactions = [];
+      const particles = Array.from({ length: 36 }, (_, i) => ({
+        x: Math.random() * PW,
+        y: Math.random() * PH,
+        speed: 9 + Math.random() * 14,
+        drift: (Math.random() - 0.5) * 6,
+        seed: i
+      }));
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.myPet) {
+              return {
+                myPet: {
+                  hunger: clamp(Number(parsed.myPet.hunger ?? 82), 0, 100),
+                  thirst: clamp(Number(parsed.myPet.thirst ?? 78), 0, 100),
+                  funLevel: clamp(Number(parsed.myPet.funLevel ?? 85), 0, 100),
+                  activity: ACTIVITIES[parsed.myPet.activity] ? parsed.myPet.activity : 'INDOOR',
+                  installedAt: Number(parsed.myPet.installedAt || Date.now()),
+                  bonusHours: Number(parsed.myPet.bonusHours || 0),
+                  lastActionText: String(parsed.myPet.lastActionText || 'Дракончик отдыхает дома!')
+                },
+                accessory: parsed.accessory || 'auto',
+                decor: parsed.decor || { garland: true, poster: true, lampOn: true },
+                friends: Array.isArray(parsed.friends) ? parsed.friends : defaultFriends(),
+                viewingFriendId: parsed.viewingFriendId || null
+              };
+            }
+          }
+        } catch (e) {}
+        return defaultState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (e) {}
+      }
+
+      function getActivePet() {
+        if (appState.viewingFriendId) {
+          const found = appState.friends.find((f) => f.id === appState.viewingFriendId);
+          if (found) return found;
+          appState.viewingFriendId = null;
+        }
+        return appState.myPet;
+      }
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function formatAge(pet) {
+        const installedAt = Number(pet.installedAt || Date.now());
+        const bonusMs = Number(pet.bonusHours || 0) * HOUR_MS;
+        const totalMs = Math.max(0, Date.now() - installedAt + bonusMs);
+        const totalMinutes = Math.floor(totalMs / 60000);
+        const days = Math.floor(totalMinutes / (60 * 24));
+        const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+        const mins = totalMinutes % 60;
+        const secs = Math.floor((totalMs % 60000) / 1000);
+        return {
+          short: days > 0 ? `⏳ ${days}д ${hours}ч` : `⏳ ${hours}ч ${mins}м`,
+          full: `${days} дн. ${hours} ч. ${mins} мин. ${secs} сек.`,
+          installDate: new Date(installedAt).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
+        };
+      }
+
+      function getSeasonFromMonth(monthIndex) {
+        if (monthIndex === 11 || monthIndex <= 1) return 'WINTER';
+        if (monthIndex >= 2 && monthIndex <= 4) return 'SPRING';
+        if (monthIndex >= 5 && monthIndex <= 7) return 'SUMMER';
+        return 'AUTUMN';
+      }
+
+      function getTimePhase(hour) {
+        if (hour <= 4 || hour >= 22) return { id: 'NIGHT', label: 'Ночь' };
+        if (hour >= 5 && hour <= 6) return { id: 'DAWN', label: 'Рассвет' };
+        if (hour >= 7 && hour <= 10) return { id: 'MORNING', label: 'Утро' };
+        if (hour >= 11 && hour <= 17) return { id: 'DAY', label: 'День' };
+        return { id: 'EVENING', label: 'Вечер' };
+      }
+
+      function getMoodForPet(pet) {
+        const stats = [pet.hunger, pet.thirst, pet.funLevel];
+        const lowCount = stats.filter((v) => v < 45).length;
+        const minStat = Math.min(...stats);
+        const avg = (pet.hunger + pet.thirst + pet.funLevel) / 3;
+        if (minStat < 30 || lowCount >= 2) return 'ANGRY';
+        if (avg < 65 || minStat < 55) return 'SAD';
+        return 'HAPPY';
+      }
+
+      function getEnv() {
+        const now = new Date();
+        const hour = useRealTime ? now.getHours() : manualHour;
+        const minute = useRealTime ? now.getMinutes() : 0;
+        const season = useRealTime ? getSeasonFromMonth(now.getMonth()) : manualSeason;
+        const phase = getTimePhase(hour);
+        const timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+        return { hour, minute, season, phase, timeStr };
+      }
+
+      function playTone(freqStart, freqEnd, duration = 0.12) {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(freqStart, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(freqEnd, audioCtx.currentTime + duration);
+          gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      let toastTimer = null;
+      function showToast(text) {
+        const el = document.getElementById('actionToast');
+        el.textContent = text;
+        el.classList.remove('opacity-0');
+        el.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('opacity-100');
+          el.classList.add('opacity-0');
+        }, 1800);
+      }
+
+      let scoldTimer = null;
+      function showScoldBubble(text) {
+        const el = document.getElementById('scoldBubble');
+        el.textContent = text;
+        el.style.left = `${clamp((petX / PW) * 100, 22, 78)}%`;
+        el.classList.remove('opacity-0');
+        el.classList.add('opacity-100');
+        clearTimeout(scoldTimer);
+        scoldTimer = setTimeout(() => {
+          el.classList.remove('opacity-100');
+          el.classList.add('opacity-0');
+        }, 2300);
+      }
+
+      function spawnReaction(emoji) {
+        for (let i = 0; i < 4; i++) {
+          reactions.push({
+            emoji,
+            x: clamp(petX / PW, 0.15, 0.85) + (Math.random() - 0.5) * 0.15,
+            y: clamp(petY / PH, 0.25, 0.7) - 0.12,
+            vy: -0.25 - Math.random() * 0.15,
+            life: 1.0
+          });
+        }
+      }
+
+      function renderFriendsList() {
+        const container = document.getElementById('friendsList');
+        document.getElementById('friendsCountBadge').textContent = String(appState.friends.length);
+
+        if (appState.friends.length === 0) {
+          container.innerHTML = '<div class="text-xs text-slate-500 text-center py-3">Пока нет друзей. Добавьте первого выше!</div>';
+          return;
+        }
+
+        container.innerHTML = appState.friends.map((f) => {
+          const isViewing = appState.viewingFriendId === f.id;
+          const mood = getMoodForPet(f);
+          const moodDot = mood === 'HAPPY' ? 'bg-teal-400' : mood === 'SAD' ? 'bg-indigo-400' : 'bg-rose-500';
+          const moodText = mood === 'HAPPY' ? 'Весёлый' : mood === 'SAD' ? 'Грустный' : 'Злой';
+          const actInfo = ACTIVITIES[f.activity] || ACTIVITIES.INDOOR;
+          const age = formatAge(f);
+          const borderCls = isViewing
+            ? 'border-teal-400 bg-teal-500/10'
+            : 'border-slate-800 bg-slate-950/60 hover:bg-slate-800/70';
+
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${borderCls} transition">
+              <button type="button" data-view-friend="${f.id}" class="flex-1 text-left cursor-pointer min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full ${moodDot} shrink-0"></span>
+                  <span class="text-xs font-bold text-white truncate">${escapeHtml(f.name)}</span>
+                  <span class="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] font-semibold text-slate-200 shrink-0">${actInfo.badge}</span>
+                  <span class="text-[10px] text-amber-300 font-semibold shrink-0">${age.short}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-2">
+                  <span>${moodText}</span>
+                  <span>•</span>
+                  <span>🍖${f.hunger}% 💧${f.thirst}% 🎾${f.funLevel}%</span>
+                </div>
+              </button>
+              <button type="button" data-remove-friend="${f.id}" title="Удалить" class="px-2 py-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 text-xs font-bold cursor-pointer">✕</button>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-view-friend]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            appState.viewingFriendId = btn.dataset.viewFriend;
+            saveState();
+            updateUI();
+            const f = appState.friends.find((item) => item.id === appState.viewingFriendId);
+            if (f) showToast(`Смотрим: ${f.name}`);
+          });
+        });
+
+        container.querySelectorAll('[data-remove-friend]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.removeFriend;
+            appState.friends = appState.friends.filter((f) => f.id !== id);
+            if (appState.viewingFriendId === id) {
+              appState.viewingFriendId = null;
+            }
+            saveState();
+            updateUI();
+          });
+        });
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+      }
+
+      function updateAgeLabelsOnly() {
+        const pet = getActivePet();
+        const age = formatAge(pet);
+        document.getElementById('widgetAgeBadge').textContent = age.short;
+        document.getElementById('petAgeFullLabel').textContent = age.full;
+        document.getElementById('petInstallDateLabel').textContent = age.installDate;
+      }
+
+      function updateUI() {
+        const env = getEnv();
+        const pet = getActivePet();
+        const mood = getMoodForPet(pet);
+        const isFriend = Boolean(appState.viewingFriendId && pet !== appState.myPet);
+
+        document.getElementById('phoneClockTop').textContent = env.timeStr;
+        document.getElementById('widgetTimeLabel').textContent = env.timeStr;
+        document.getElementById('widgetSeasonLabel').textContent = SEASONS[env.season].label;
+        document.getElementById('widgetPhaseLabel').textContent = env.phase.label;
+        document.getElementById('widgetActivityBadge').textContent = ACTIVITIES[pet.activity].badge;
+        updateAgeLabelsOnly();
+
+        const ownerLbl = document.getElementById('viewingOwnerLabel');
+        const backBtn = document.getElementById('btnBackToMine');
+        const statsTitle = document.getElementById('statsCardTitle');
+        if (isFriend) {
+          ownerLbl.textContent = `👀 В гостях: ${pet.name}`;
+          ownerLbl.className = 'text-xs font-bold text-amber-300';
+          backBtn.classList.remove('hidden');
+          statsTitle.textContent = `Дракончик друга (${pet.name})`;
+        } else {
+          ownerLbl.textContent = '🐉 Мой дракончик';
+          ownerLbl.className = 'text-xs font-bold text-teal-300';
+          backBtn.classList.add('hidden');
+          statsTitle.textContent = 'Состояние дракончика';
+        }
+
+        const badge = document.getElementById('widgetMoodBadge');
+        if (mood === 'HAPPY') {
+          badge.textContent = 'Весёлый';
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/20 text-teal-300';
+        } else if (mood === 'SAD') {
+          badge.textContent = 'Грустный';
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300';
+        } else {
+          badge.textContent = 'Злой';
+          badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/25 text-rose-300';
+        }
+
+        document.getElementById('chipHunger').textContent = `🍖 ${pet.hunger}%`;
+        document.getElementById('chipThirst').textContent = `💧 ${pet.thirst}%`;
+        document.getElementById('chipFun').textContent = `🎾 ${pet.funLevel}%`;
+
+        document.getElementById('barHunger').style.width = `${pet.hunger}%`;
+        document.getElementById('barThirst').style.width = `${pet.thirst}%`;
+        document.getElementById('barFun').style.width = `${pet.funLevel}%`;
+
+        document.getElementById('barHungerText').textContent = `${pet.hunger}%`;
+        document.getElementById('barThirstText').textContent = `${pet.thirst}%`;
+        document.getElementById('barFunText').textContent = `${pet.funLevel}%`;
+        document.getElementById('lastActionLabel').textContent = pet.lastActionText;
+
+        document.querySelectorAll('.season-btn').forEach((btn) => {
+          const active = btn.dataset.season === manualSeason;
+          btn.className = active
+            ? 'season-btn py-2 rounded-xl bg-teal-500/25 text-xs font-bold text-teal-200 border border-teal-400 cursor-pointer'
+            : 'season-btn py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 cursor-pointer';
+        });
+
+        document.querySelectorAll('.activity-btn').forEach((btn) => {
+          const active = btn.dataset.activity === pet.activity;
+          btn.className = active
+            ? 'activity-btn py-2 px-2 rounded-xl text-xs font-bold border bg-sky-500/25 text-sky-200 border-sky-400 cursor-pointer transition'
+            : 'activity-btn py-2 px-2 rounded-xl text-xs font-semibold border bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700 cursor-pointer transition';
+        });
+
+        document.querySelectorAll('.acc-btn').forEach((btn) => {
+          const active = (appState.accessory || 'auto') === btn.dataset.acc;
+          btn.className = active
+            ? 'acc-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition bg-teal-500/20 border-teal-400 text-teal-200'
+            : 'acc-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700';
+        });
+        const d = appState.decor || { garland: true, poster: true, lampOn: true };
+        const styleDecor = (el, on) => {
+          el.className = on
+            ? 'decor-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition bg-amber-500/20 border-amber-400 text-amber-200'
+            : 'decor-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700';
+        };
+        styleDecor(document.getElementById('btnDecorGarland'), d.garland);
+        styleDecor(document.getElementById('btnDecorPoster'), d.poster);
+        styleDecor(document.getElementById('btnDecorLamp'), d.lampOn);
+        const stormBtn = document.getElementById('btnToggleStorm');
+        stormBtn.textContent = env.season === 'WINTER' ? '🌨️ Метель' : '⛈️ Гроза';
+        styleDecor(stormBtn, isStorm);
+
+        renderFriendsList();
+      }
+
+      // Display Canvas + Offscreen Pixel Art Buffer (192x96)
+      const canvas = document.getElementById('sceneCanvas');
+      const ctx = canvas.getContext('2d');
+      const pCanvas = document.createElement('canvas');
+      pCanvas.width = PW;
+      pCanvas.height = PH;
+      const pCtx = pCanvas.getContext('2d');
+      pCtx.imageSmoothingEnabled = false;
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = Math.max(480, Math.round(rect.width));
+        canvas.height = Math.max(240, Math.round(rect.height));
+        ctx.imageSmoothingEnabled = false;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // Pointer / Touch Gesture Handlers (Tap -> Fall & Scold; Hold/Swipe -> Pick Up & Move)
+      function getCanvasPixelCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((e.clientX - rect.left) / rect.width) * PW,
+          y: ((e.clientY - rect.top) / rect.height) * PH
+        };
+      }
+
+      function spawnMiniGameTarget() {
+        if (miniGame.type === 'FIREFLIES') {
+          miniGame.targets.push({
+            x: 20 + Math.random() * (PW - 40),
+            y: 18 + Math.random() * (PH - 42),
+            vx: (Math.random() - 0.5) * 28,
+            vy: (Math.random() - 0.5) * 22,
+            phase: Math.random() * Math.PI * 2
+          });
+        } else {
+          const fromLeft = Math.random() > 0.5;
+          miniGame.targets.push({
+            x: fromLeft ? 8 : PW - 8,
+            y: 45 + Math.random() * 40,
+            vx: (fromLeft ? 1 : -1) * (42 + Math.random() * 28),
+            vy: -42 - Math.random() * 24,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function startMiniGame(type) {
+        miniGame.active = true;
+        miniGame.type = type;
+        miniGame.timer = 15.0;
+        miniGame.score = 0;
+        miniGame.targets = [];
+        for (let i = 0; i < 4; i++) spawnMiniGameTarget();
+        showToast(type === 'FIREFLIES' ? '✨ Ловите светлячков на экране!' : '❄️ Ловите летящие снежки!');
+        playTone(520, 740, 0.12);
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const pos = getCanvasPixelCoords(e);
+        if (miniGame.active) {
+          for (let i = miniGame.targets.length - 1; i >= 0; i--) {
+            const tg = miniGame.targets[i];
+            if (Math.hypot(pos.x - tg.x, pos.y - tg.y) < 15) {
+              miniGame.targets.splice(i, 1);
+              miniGame.score += 1;
+              const pet = getActivePet();
+              pet.funLevel = clamp(pet.funLevel + 2, 0, 100);
+              spawnReaction(miniGame.type === 'FIREFLIES' ? '✨' : '❄️', tg.x / PW, tg.y / PH);
+              spawnMiniGameTarget();
+              playTone(620 + miniGame.score * 25, 860, 0.08);
+              saveState();
+              updateUI();
+              return;
+            }
+          }
+        }
+        pointerDown = true;
+        pointerMoved = false;
+        downX = pos.x;
+        downY = pos.y;
+        lastDragX = pos.x;
+        lastDragY = pos.y;
+        smoothHoldDist = 0;
+        rockedHappy = false;
+        canvas.setPointerCapture(e.pointerId);
+
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(() => {
+          if (pointerDown) {
+            isPickedUp = true;
+            pickedUpAt = performance.now();
+            pendingQuickDropFall = false;
+            fallTimer = 0;
+            canvas.classList.add('dragging');
+            playTone(320, 480, 0.08);
+          }
+        }, 200);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const posMove = getCanvasPixelCoords(e);
+        if (!pointerDown && !miniGame.active && fallTimer <= 0 && !isPickedUp) {
+          const distToPet = Math.hypot(posMove.x - petX, posMove.y - (petY - 6));
+          if (distToPet < 24) {
+            petStrokeDist += Math.hypot(posMove.x - lastHoverX, posMove.y - lastHoverY);
+            if (petStrokeDist > 28 && petHappyTimer <= 0) {
+              petStrokeDist = 0;
+              petHappyTimer = 2.6;
+              const pet = getActivePet();
+              pet.funLevel = clamp(pet.funLevel + 2, 0, 100);
+              pet.lastActionText = 'Дракончик жмурится от поглаживания 💖';
+              spawnReaction('💖', petX / PW, Math.max(0.2, (petY - 22) / PH));
+              playTone(540, 720, 0.12);
+              saveState();
+              updateUI();
+            }
+          } else {
+            petStrokeDist = 0;
+          }
+          lastHoverX = posMove.x;
+          lastHoverY = posMove.y;
+          return;
+        }
+        if (!pointerDown) return;
+        const pos = getCanvasPixelCoords(e);
+        const dist = Math.hypot(pos.x - downX, pos.y - downY);
+        if (dist > 4) {
+          pointerMoved = true;
+          if (!isPickedUp) {
+            isPickedUp = true;
+            pickedUpAt = performance.now();
+            pendingQuickDropFall = false;
+            fallTimer = 0;
+            clearTimeout(holdTimer);
+            canvas.classList.add('dragging');
+            playTone(320, 480, 0.08);
+          }
+        }
+        if (isPickedUp) {
+          const step = Math.hypot(pos.x - lastDragX, pos.y - lastDragY);
+          if (step >= 12.5) {
+            // Sharp/sudden movement -> dragon slips and falls!
+            isPickedUp = false;
+            pointerDown = false;
+            clearTimeout(holdTimer);
+            canvas.classList.remove('dragging');
+            if (canvas.hasPointerCapture(e.pointerId)) {
+              canvas.releasePointerCapture(e.pointerId);
+            }
+            dropVelocity = 110;
+            pendingQuickDropFall = true;
+            const pet = getActivePet();
+            if (petY >= groundY - 2) {
+              pendingQuickDropFall = false;
+              fallReason = 'hurt';
+              fallTimer = 3.2;
+              showScoldBubble('🥺 Зачем ты так со мной, хозяин?');
+              pet.lastActionText = 'Резкое движение! Дракончик упал: «Зачем ты так со мной, хозяин?»';
+              playTone(260, 140, 0.22);
+            } else {
+              pet.lastActionText = 'Ой! Слишком резкое движение — дракончик падает!';
+              playTone(300, 180, 0.14);
+            }
+            saveState();
+            updateUI();
+            return;
+          }
+          if (step > 0.4 && step < 9.0) {
+            smoothHoldDist += step;
+            if (smoothHoldDist > 18) {
+              smoothHoldDist = 0;
+              rockedHappy = true;
+              petHappyTimer = 2.6;
+              const pet = getActivePet();
+              pet.funLevel = clamp(pet.funLevel + 2, 0, 100);
+              pet.lastActionText = 'Дракончик радуется и пускает сердечки 💖';
+              spawnReaction('💖', petX / PW, Math.max(0.18, (petY - 22) / PH));
+              playTone(560, 780, 0.09);
+              saveState();
+              updateUI();
+            }
+          }
+          lastDragX = pos.x;
+          lastDragY = pos.y;
+          petX = clamp(pos.x, 26, PW - 24);
+          petY = clamp(pos.y + 6, 28, PH - 18);
+        }
+      });
+
+      function endPointer(e) {
+        if (!pointerDown) return;
+        pointerDown = false;
+        clearTimeout(holdTimer);
+        canvas.classList.remove('dragging');
+        if (canvas.hasPointerCapture(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+
+        if (isPickedUp) {
+          isPickedUp = false;
+          dropVelocity = 0;
+          const holdMs = performance.now() - pickedUpAt;
+          const pet = getActivePet();
+          if (holdMs < 750 && !rockedHappy) {
+            pendingQuickDropFall = true;
+            if (petY >= groundY - 2) {
+              pendingQuickDropFall = false;
+              fallReason = 'hurt';
+              fallTimer = 3.2;
+              showScoldBubble('🥺 Зачем ты так со мной, хозяин?');
+              pet.lastActionText = 'Дракончик упал: «Зачем ты так со мной, хозяин?»';
+              playTone(260, 140, 0.22);
+            } else {
+              pet.lastActionText = 'Ой! Дракончик падает!';
+            }
+          } else {
+            pet.lastActionText = 'Вы аккуратно перенесли дракончика';
+            playTone(420, 260, 0.1);
+          }
+          saveState();
+          updateUI();
+        } else if (!pointerMoved) {
+          // Quick tap on dragon -> falls over & starts scolding!
+          const pos = getCanvasPixelCoords(e);
+          const nearDragon = Math.hypot(pos.x - petX, pos.y - (petY - 4)) < 36;
+          if (nearDragon) {
+            fallReason = 'scold';
+            fallTimer = 2.6;
+            const line = SCOLD_LINES[Math.floor(Math.random() * SCOLD_LINES.length)];
+            showScoldBubble(line);
+            const pet = getActivePet();
+            pet.lastActionText = 'Дракончик упал и недовольно ворчит!';
+            saveState();
+            updateUI();
+            playTone(240, 110, 0.18);
+          }
+        }
+      }
+
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      function px(x, y, w, h, color) {
+        pCtx.fillStyle = color;
+        pCtx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      }
+
+      function pxGrad(x, y, w, h, cTop, cMid, cBot) {
+        const rx = Math.round(x), ry = Math.round(y), rw = Math.round(w), rh = Math.round(h);
+        const g = pCtx.createLinearGradient(rx, ry, rx + rw * 0.4, ry + rh);
+        g.addColorStop(0, cTop);
+        g.addColorStop(0.55, cMid);
+        g.addColorStop(1, cBot);
+        pCtx.fillStyle = g;
+        pCtx.fillRect(rx, ry, rw, rh);
+      }
+
+      function pDot(x, y, color) {
+        pCtx.fillStyle = color;
+        pCtx.fillRect(Math.round(x), Math.round(y), 1, 1);
+      }
+
+      function drawPixelSky(env, ox = 0, oy = 0, w = PW, h = PH) {
+        let bands = ['#1D4ED8', '#2563EB', '#3B82F6', '#60A5FA', '#93C5FD', '#BFDBFE'];
+        if (env.phase.id === 'NIGHT') {
+          bands = ['#050814', '#0A1024', '#111936', '#19244D', '#223063', '#2B3B75'];
+        } else if (env.phase.id === 'DAWN') {
+          bands = ['#271D4D', '#4C3069', '#874378', '#C06C84', '#E58A7E', '#F8B195'];
+        } else if (env.phase.id === 'MORNING') {
+          bands = ['#1E78D6', '#3693F0', '#5CB0FF', '#8CD0FF', '#BAE6FD', '#E0F2FE'];
+        } else if (env.phase.id === 'EVENING') {
+          bands = ['#1A1236', '#3E2459', '#733463', '#AB4660', '#D96552', '#F29463'];
+        } else if (env.season === 'WINTER') {
+          bands = ['#4978A8', '#6391BF', '#82ACD4', '#A6C7E6', '#C9E0F5', '#E3EFFA'];
+        } else if (env.season === 'AUTUMN') {
+          bands = ['#3E6A91', '#5A82A6', '#7F9EB5', '#A9B8C2', '#CBCAC4', '#E0D6CA'];
+        }
+        const bandH = Math.ceil(h / bands.length);
+        bands.forEach((c, idx) => {
+          px(ox, oy + idx * bandH, w, bandH + 1, c);
+          if (idx < bands.length - 1) {
+            for (let dx = ox; dx < ox + w; dx += 4) {
+              pDot(dx, oy + (idx + 1) * bandH - 1, bands[idx + 1]);
+            }
+          }
+        });
+      }
+
+      function drawPixelCelestial(env, xMin = 18, xMax = PW - 22, yBase = 38) {
+        const hourFloat = env.hour + env.minute / 60;
+        const isNight = hourFloat < 5.5 || hourFloat >= 20.5;
+        if (isNight) {
+          const p = clamp(hourFloat >= 20.5 ? (hourFloat - 20.5) / 9 : (hourFloat + 3.5) / 9, 0, 1);
+          const cx = Math.round(xMin + (xMax - xMin) * p);
+          const cy = Math.round(yBase - 18 * Math.sin(p * Math.PI));
+          pCtx.fillStyle = 'rgba(255, 248, 214, 0.14)';
+          pCtx.fillRect(cx - 8, cy - 8, 16, 16);
+          px(cx - 5, cy - 6, 10, 12, '#FFF8D6');
+          px(cx - 6, cy - 5, 12, 10, '#FFF8D6');
+          pDot(cx - 2, cy - 2, '#E2D8B0');
+          pDot(cx + 1, cy + 2, '#E2D8B0');
+          px(cx + 2, cy - 5, 3, 7, '#111936');
+        } else {
+          const p = clamp((hourFloat - 5.5) / 15, 0, 1);
+          const cx = Math.round(xMin + (xMax - xMin) * p);
+          const cy = Math.round(yBase + 8 - 26 * Math.sin(p * Math.PI));
+          const c = (env.phase.id === 'DAWN' || env.phase.id === 'EVENING') ? '#FF9E44' : '#FFE066';
+          pCtx.fillStyle = 'rgba(255, 224, 102, 0.16)';
+          pCtx.fillRect(cx - 10, cy - 10, 20, 20);
+          px(cx - 5, cy - 7, 10, 14, c);
+          px(cx - 7, cy - 5, 14, 10, c);
+          px(cx - 6, cy - 6, 12, 12, '#FFF3B0');
+          px(cx - 4, cy - 4, 8, 8, '#FFFBE0');
+        }
+      }
+
+      function drawPixelStarsOrClouds(env, t, speedMult = 1) {
+        if (env.phase.id === 'NIGHT') {
+          for (let i = 0; i < 30; i++) {
+            const sx = (i * 37 + 11) % (PW - 6);
+            const sy = (i * 17 + 5) % 56;
+            const pulse = Math.sin(t * 2.5 + i);
+            if (i % 7 === 0 && pulse > 0.3) {
+              pDot(sx, sy, '#FFFFFF');
+              pDot(sx - 1, sy, '#BAE6FD');
+              pDot(sx + 1, sy, '#BAE6FD');
+              pDot(sx, sy - 1, '#BAE6FD');
+              pDot(sx, sy + 1, '#BAE6FD');
+            } else {
+              pDot(sx, sy, pulse > 0 ? '#FFFFFF' : '#64748B');
+            }
+          }
+        } else {
+          const shift = Math.floor(t * 6 * speedMult) % (PW + 48);
+          const c1 = ((50 - shift + PW + 48) % (PW + 48)) - 24;
+          const c2 = ((135 - Math.floor(shift * 0.7) + PW + 48) % (PW + 48)) - 24;
+          const c3 = ((205 - Math.floor(shift * 0.45) + PW + 48) % (PW + 48)) - 24;
+          drawPixelCloud(c1, 20, 1.0);
+          drawPixelCloud(c2, 14, 0.85);
+          drawPixelCloud(c3, 25, 0.75);
+        }
+      }
+
+      function drawPixelCloud(x, y, s = 1) {
+        const w = Math.round(24 * s);
+        px(x, y, w, 6, '#FFFFFF');
+        px(x + 4, y - 3, Math.round(15 * s), 3, '#FFFFFF');
+        px(x + 8, y - 5, Math.round(8 * s), 2, '#FFFFFF');
+        px(x + 2, y + 5, w - 4, 1, '#DBEAFE');
+        px(x + 4, y + 6, w - 8, 1, '#BFDBFE');
+      }
+
+      function drawPixelOutdoorGround(env, activity, t, scrollSpeed) {
+        const pal = {
+          WINTER: ['#F8FAFC', '#CBD5E1', '#94A3B8', '#1E4D3B', '#0F2E22'],
+          SPRING: ['#6BCB77', '#4D9E5B', '#3B8249', '#2D6A4F', '#FFB7C5'],
+          SUMMER: ['#4CAF50', '#388E3C', '#2E7D32', '#1B5E20', '#81C784'],
+          AUTUMN: ['#D48C46', '#B56B2A', '#8C4E1D', '#B83B1D', '#E07A22']
+        }[env.season];
+        const yOff = activity === 'FLYING' ? 12 : 0;
+
+        // Distant parallax mountains with lit left slope & shaded right slope
+        const mShift = Math.floor(t * scrollSpeed * 0.25) % 80;
+        for (let i = -1; i < 4; i++) {
+          const mx = i * 80 - mShift;
+          pxGrad(mx, 66 + yOff, 80, 20, pal[2], pal[1], pal[2]);
+          px(mx + 14, 58 + yOff, 18, 8, pal[1]);
+          px(mx + 32, 58 + yOff, 14, 8, pal[2]);
+          px(mx + 22, 52 + yOff, 10, 6, pal[1]);
+          px(mx + 32, 52 + yOff, 8, 6, pal[2]);
+          if (env.season === 'WINTER') {
+            px(mx + 22, 52 + yOff, 10, 3, '#FFFFFF');
+            px(mx + 32, 52 + yOff, 8, 3, '#E2E8F0');
+          }
+        }
+
+        // Midground hills with gradient
+        pxGrad(0, 78 + yOff, PW, 16, pal[1], pal[2], pal[1]);
+        px(16, 75 + yOff, 68, 4, pal[1]);
+        px(124, 76 + yOff, 86, 3, pal[1]);
+
+        // Foreground ground with textured gradient & grass/snow details
+        pxGrad(0, 88 + yOff, PW, 34, pal[0], pal[1], pal[2]);
+        for (let gx = 4; gx < PW; gx += 14) {
+          pDot(gx, 91 + yOff, pal[1]);
+          pDot(gx + 1, 90 + yOff, pal[1]);
+          pDot(gx + 6, 99 + yOff, pal[2]);
+          pDot(gx + 9, 95 + yOff, pal[1]);
+        }
+
+        // Scrolling detailed trees with cast shadows & bark texture
+        const offset = Math.floor(t * scrollSpeed) % (PW + 48);
+        for (let i = 0; i < 4; i++) {
+          const tx = ((i * 70 - offset + PW + 48) % (PW + 48)) - 20;
+          const ty = 87 + yOff;
+          px(tx - 6, ty + 1, 14, 2, 'rgba(0,0,0,0.22)'); // Tree shadow
+          px(tx - 2, ty - 8, 5, 9, '#4A3326');
+          px(tx - 1, ty - 8, 2, 9, '#7D5A48');
+          pxGrad(tx - 9, ty - 14, 18, 6, pal[3], pal[4], pal[4]);
+          pxGrad(tx - 7, ty - 20, 14, 6, pal[3], pal[3], pal[4]);
+          pxGrad(tx - 5, ty - 25, 10, 5, pal[3], pal[3], pal[4]);
+          px(tx - 2, ty - 28, 5, 3, pal[3]);
+          if (env.season === 'SPRING' || env.season === 'AUTUMN') {
+            pDot(tx - 4, ty - 16, pal[4]);
+            pDot(tx + 3, ty - 12, pal[4]);
+            pDot(tx, ty - 22, pal[4]);
+          } else if (env.season === 'WINTER') {
+            px(tx - 2, ty - 28, 5, 2, '#FFFFFF');
+            px(tx - 6, ty - 20, 5, 1, '#FFFFFF');
+            px(tx + 2, ty - 14, 5, 1, '#FFFFFF');
+          }
+        }
+
+        if (env.season === 'SPRING') {
+          const fc = ['#FF85A1', '#FFD166', '#FFFFFF'];
+          for (let i = 0; i < 6; i++) {
+            const fx = ((i * 42 + 15 - Math.floor(t * scrollSpeed * 0.8)) % PW + PW) % PW;
+            pDot(fx, 96 + yOff + (i % 2) * 4, '#2D6A4F');
+            pDot(fx, 95 + yOff + (i % 2) * 4, fc[i % fc.length]);
+          }
+        } else if (env.season === 'AUTUMN') {
+          for (let i = 0; i < 4; i++) {
+            const mx = ((i * 64 + 22 - Math.floor(t * scrollSpeed * 0.8)) % PW + PW) % PW;
+            px(mx, 97 + yOff, 2, 2, '#F5EBE0');
+            px(mx - 1, 95 + yOff, 4, 2, '#C44536');
+            pDot(mx, 95 + yOff, '#FFFFFF');
+          }
+        } else if (env.season === 'SUMMER' && (env.phase.id === 'EVENING' || env.phase.id === 'NIGHT')) {
+          for (let i = 0; i < 6; i++) {
+            if (Math.sin(t * 4 + i * 2) > 0) {
+              pDot(25 + i * 36, 72 + (i % 3) * 7, '#FEF08A');
+            }
+          }
+        }
+
+        if (env.phase.id === 'NIGHT') {
+          pCtx.fillStyle = 'rgba(8, 12, 32, 0.36)';
+          pCtx.fillRect(0, 74 + yOff, PW, 46);
+        }
+      }
+
+      function drawPixelInterior(env, t) {
+        const decor = appState.decor || { garland: true, poster: true, lampOn: true };
+        const isSleepDark = (homeRoutine === 'SLEEPING' && !isPickedUp && fallTimer <= 0) || !decor.lampOn;
+        // Textured Brick Wall with subtle per-brick highlight & mortar shadow
+        pxGrad(0, 0, PW, 86, '#3B2D27', '#2D221E', '#1F1714');
+        for (let y = 0; y < 86; y += 10) {
+          px(0, y, PW, 1, '#19120F');
+          px(0, y + 1, PW, 1, 'rgba(255,255,255,0.04)');
+          for (let x = (y % 20 === 0 ? 0 : 10); x < PW; x += 20) {
+            px(x, y, 1, 10, '#19120F');
+            pDot(x + 2, y + 2, 'rgba(255,255,255,0.03)');
+          }
+        }
+
+        // Baseboard & Ambient Occlusion Shadow on Floor
+        px(0, 84, PW, 4, '#4A3528');
+        px(0, 84, PW, 1, '#7D5A48');
+        pxGrad(0, 88, PW, 32, '#6E4A38', '#523628', '#38241A');
+        px(0, 88, PW, 3, 'rgba(0,0,0,0.28)'); // Wall-floor contact shadow
+        for (let y = 92; y < PH; y += 7) {
+          px(0, y, PW, 1, '#362218');
+          px(0, y + 1, PW, 1, 'rgba(255,255,255,0.03)');
+          for (let x = (y % 14 === 0 ? 12 : 28); x < PW; x += 36) {
+            pDot(x, y - 3, '#362218');
+          }
+        }
+
+        // Beveled Stone Fireplace with Cast Shadows
+        px(6, 86, 38, 3, 'rgba(0,0,0,0.35)'); // Fireplace floor shadow
+        px(8, 48, 34, 38, '#334155');
+        pxGrad(9, 49, 32, 37, '#64748B', '#475569', '#334155');
+        // Individual stone block bevels
+        for (let sy = 50; sy < 84; sy += 7) {
+          px(9, sy, 32, 1, '#1E293B');
+          px(9, sy + 1, 32, 1, 'rgba(255,255,255,0.12)');
+        }
+        // Mantelpiece + shadow beneath it
+        px(6, 46, 38, 4, '#6B4F3B');
+        px(6, 46, 38, 1, '#A47E62');
+        px(8, 50, 34, 2, 'rgba(0,0,0,0.35)');
+        px(14, 41, 6, 5, '#D97706');
+        px(15, 42, 2, 3, '#FBBF24');
+        px(30, 42, 4, 4, '#10B981');
+        if (fireFuel > 0) pDot(32, 40, '#FEF08A');
+
+        // Hearth opening
+        px(13, 61, 24, 25, '#090D16');
+        px(17, 79, 16, 4, '#7C2D12');
+        px(18, 79, 14, 1, '#B45309');
+
+        if (fireFuel > 0) {
+          const f1 = Math.sin(t * 11) > 0 ? 1 : 0;
+          const f2 = Math.cos(t * 14) > 0 ? 1 : 0;
+          px(19, 71 - f1, 12, 9 + f1, '#EA580C');
+          px(21, 73 - f2, 8, 7 + f2, '#F59E0B');
+          px(23, 75, 4, 5, '#FEF08A');
+          if (homeRoutine === 'COOKING' && !isPickedUp && fallTimer <= 0) {
+            // Iron cauldron hanging over the fire with bubbling stew!
+            px(24, 61, 2, 7, '#475569');
+            px(19, 68, 12, 8, '#1E293B');
+            pxGrad(20, 69, 10, 6, '#334155', '#1E293B', '#0F172A');
+            px(21, 68, 8, 2, '#F59E0B');
+            const bub = Math.round(t * 6) % 4;
+            pDot(22 + bub, 66 - (bub % 2), '#FEF08A');
+            pDot(26 - bub, 65 - ((bub + 1) % 2), 'rgba(255,255,255,0.65)');
+          }
+          // Warm hearth bounce light on rug & floor
+          const glow = pCtx.createRadialGradient(25, 78, 4, 25, 78, 48);
+          glow.addColorStop(0, 'rgba(251, 146, 60, 0.22)');
+          glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+          pCtx.fillStyle = glow;
+          pCtx.fillRect(0, 48, 76, 68);
+        } else {
+          px(18, 82, 14, 2, '#64748B');
+          pDot(22, 81, '#94A3B8');
+          if (homeRoutine === 'LIGHTING_FIRE' && routineTimer <= 5.2 && routineTimer > 2.2) {
+            const sp = Math.sin(t * 22) > 0 ? 1 : 0;
+            px(21, 79 - sp, 6, 2, '#EA580C');
+            pDot(23 + sp, 78, '#FEF08A');
+            pDot(27 - sp, 79, '#F97316');
+          }
+        }
+
+        // Woodpile Basket with contact shadow
+        px(44, 86, 13, 2, 'rgba(0,0,0,0.32)');
+        px(44, 77, 13, 9, '#5C3D2E');
+        px(45, 78, 11, 7, '#2E1C14');
+        for (let l = 0; l < Math.min(woodSupply, 4); l++) {
+          const lx = 46 + (l % 2) * 5;
+          const ly = 79 - Math.floor(l / 2) * 3;
+          px(lx, ly, 4, 3, '#9A5B32');
+          pDot(lx + 1, ly + 1, '#FDE68A');
+        }
+
+        // Window + Curtains + Cast Shadows
+        const wx = 60, wy = 14, ww = 50, wh = 44;
+        px(wx - 4, wy + wh + 3, ww + 8, 3, 'rgba(0,0,0,0.28)'); // Sill shadow
+        pCtx.save();
+        pCtx.beginPath();
+        pCtx.rect(wx, wy, ww, wh);
+        pCtx.clip();
+        drawPixelSky(env, wx, wy, ww, wh);
+        drawPixelCelestial(env, wx + 8, wx + ww - 8, wy + 24);
+        if (env.phase.id === 'NIGHT') {
+          pDot(wx + 10, wy + 9, '#FFFFFF');
+          pDot(wx + 36, wy + 15, '#FFFFFF');
+        } else {
+          drawPixelCloud(wx + 14, wy + 13, 0.8);
+        }
+        px(wx, wy + wh - 9, ww, 9, env.season === 'WINTER' ? '#E2E8F0' : '#4CAF50');
+        px(wx + 31, wy + wh - 11, 7, 5, '#7C4A2D');
+        px(wx + 32, wy + wh - 12, 5, 1, '#D4A373');
+
+        if (homeRoutine === 'CHOPPING_WOOD') {
+          const swing = Math.sin(t * 9) > 0;
+          const dx = wx + 18, dy = wy + wh - 18;
+          px(dx, dy, 9, 10, '#08332E');
+          pxGrad(dx + 1, dy + 1, 7, 8, '#76E5DA', '#2EC4B6', '#117A71');
+          pxGrad(dx + 2, dy - 6, 8, 7, '#76E5DA', '#2EC4B6', '#117A71');
+          pDot(dx + 7, dy - 4, '#FFFFFF');
+          px(dx + 3, dy - 8, 2, 2, '#FFBF69');
+          if (swing) {
+            px(dx + 9, dy - 3, 2, 7, '#78350F');
+            px(dx + 10, dy - 5, 4, 3, '#CBD5E1');
+          } else {
+            px(dx + 9, dy + 3, 6, 2, '#78350F');
+            px(dx + 13, dy + 2, 3, 4, '#CBD5E1');
+            pDot(wx + 34, wy + wh - 15, '#D4A373');
+            pDot(wx + 37, wy + wh - 17, '#FDE68A');
+          }
+        }
+
+        if (env.season === 'WINTER') {
+          const sOff = Math.floor(t * 8) % 26;
+          pDot(wx + 12, wy + ((6 + sOff) % wh), '#FFFFFF');
+          pDot(wx + 32, wy + ((18 + sOff) % wh), '#FFFFFF');
+          pDot(wx + 22, wy + ((11 + sOff) % wh), '#FFFFFF');
+        }
+        if (isRaining && !isStorm) {
+          const rOff = Math.floor(t * 20) % wh;
+          for (let r = 0; r < 4; r++) {
+            px(wx + 8 + r * 10, wy + ((r * 11 + rOff) % wh), 1, 2, '#93C5FD');
+          }
+        }
+        if (isStorm) {
+          if (env.season === 'WINTER') {
+            // Winter Blizzard: dense diagonal blowing snow (no rain/lightning)
+            const bOffX = Math.floor(t * 36) % ww;
+            const bOffY = Math.floor(t * 22) % wh;
+            for (let s = 0; s < 10; s++) {
+              const sx = wx + ((s * 11 - bOffX + ww * 4) % ww);
+              const sy = wy + ((s * 7 + bOffY) % wh);
+              px(sx, sy, 2, 1, '#FFFFFF');
+            }
+          } else {
+            // Spring/Summer/Autumn Thunderstorm: rain + lightning
+            const rOff = Math.floor(t * 28) % wh;
+            for (let r = 0; r < 6; r++) {
+              px(wx + 6 + r * 7, wy + ((r * 9 + rOff) % wh), 1, 3, '#93C5FD');
+            }
+            if (lightningFlash > 0.1) {
+              pCtx.fillStyle = `rgba(248, 250, 252, ${Math.min(0.85, lightningFlash)})`;
+              pCtx.fillRect(wx, wy, ww, wh);
+              px(wx + 22, wy + 2, 2, 8, '#FEF08A');
+              px(wx + 24, wy + 9, 2, 8, '#FEF08A');
+            }
+          }
+        }
+        pCtx.restore();
+
+        pCtx.strokeStyle = '#6B4F3B';
+        pCtx.lineWidth = 2;
+        pCtx.strokeRect(wx, wy, ww, wh);
+        px(wx + ww / 2 - 1, wy, 2, wh, '#6B4F3B');
+        px(wx, wy + wh / 2 - 1, ww, 2, '#6B4F3B');
+        px(wx - 3, wy + wh, ww + 6, 3, '#A47E62');
+        px(wx - 3, wy + wh + 2, ww + 6, 1, '#5C3D2E');
+        // Shaded Curtains
+        pxGrad(wx - 4, wy - 2, 7, wh + 4, '#991B1B', '#7F1D1D', '#450A0A');
+        px(wx - 2, wy - 2, 2, wh + 4, '#B91C1C');
+        pxGrad(wx + ww - 3, wy - 2, 7, wh + 4, '#991B1B', '#7F1D1D', '#450A0A');
+        px(wx + ww - 1, wy - 2, 2, wh + 4, '#B91C1C');
+        px(wx - 6, wy - 3, ww + 12, 2, '#CBD5E1');
+
+        // Framed portrait with drop shadow
+        px(123, 19, 20, 18, 'rgba(0,0,0,0.32)');
+        px(122, 18, 20, 18, '#92400E');
+        px(124, 20, 16, 14, '#FEF3C7');
+        pxGrad(128, 24, 7, 7, '#66E3D7', '#2EC4B6', '#117A71');
+        pDot(133, 25, '#0F172A');
+
+        // Wall clock with shadow
+        px(179, 17, 12, 12, 'rgba(0,0,0,0.3)');
+        px(178, 16, 12, 12, '#6B4F3B');
+        px(180, 18, 8, 8, '#F8FAFC');
+        px(184, 19, 1, 3, '#0F172A');
+        px(184, 22, 2, 1, '#0F172A');
+
+        // Patterned Persian-style Rug with gradient & woven tassels
+        px(68, 94, 108, 19, '#7F1D1D');
+        pxGrad(71, 96, 102, 15, '#B91C1C', '#991B1B', '#7F1D1D');
+        px(74, 98, 96, 11, '#7F1D1D');
+        for (let rx = 80; rx < 166; rx += 14) {
+          px(rx, 102, 4, 3, '#F59E0B');
+          pDot(rx + 1, 103, '#FEF3C7');
+        }
+        for (let y = 95; y < 112; y += 2) {
+          pDot(67, y, '#E2C08D');
+          pDot(176, y, '#E2C08D');
+        }
+
+        // Pet Food & Water Bowls with 3D rim & contact shadow
+        px(164, 91, 12, 2, 'rgba(0,0,0,0.3)');
+        pxGrad(164, 87, 12, 5, '#D97706', '#B45309', '#78350F');
+        px(166, 86, 8, 2, '#EF4444');
+        pDot(168, 86, '#FCA5A5');
+        px(180, 91, 12, 2, 'rgba(0,0,0,0.3)');
+        pxGrad(180, 87, 12, 5, '#3B82F6', '#1D4ED8', '#1E3A8A');
+        px(182, 86, 8, 2, '#38BDF8');
+        pDot(185, 86, '#FFFFFF');
+
+        // Bookshelf with shadow & detailed books
+        px(194, 86, 34, 3, 'rgba(0,0,0,0.32)');
+        px(194, 38, 34, 48, '#5C3D2E');
+        px(196, 40, 30, 18, '#231712');
+        px(196, 60, 30, 22, '#231712');
+        pxGrad(198, 44, 4, 14, '#FF6B78', '#E63946', '#9E1924');
+        pxGrad(203, 45, 5, 13, '#66E3D7', '#2EC4B6', '#117A71');
+        pxGrad(209, 43, 4, 15, '#FDE047', '#F59E0B', '#B45309');
+        pxGrad(214, 46, 5, 12, '#93C5FD', '#3B82F6', '#1D4ED8');
+        pxGrad(220, 44, 4, 14, '#D8B4FE', '#A855F7', '#6B21A8');
+        pDot(200, 46, '#FEF08A'); pDot(211, 45, '#FFFFFF');
+        pxGrad(205, 73, 10, 9, '#D97706', '#C26D47', '#7C2D12');
+        px(204, 72, 12, 2, '#EA580C');
+        pxGrad(207, 65, 6, 7, '#6BCB77', '#4CAF50', '#1B5E20');
+        px(204, 67, 3, 3, '#6BCB77');
+        px(213, 67, 3, 3, '#6BCB77');
+        if (plantBloomTimer > 0) {
+          // Blooming pixel flowers on the cactus!
+          px(208, 63, 4, 2, '#F472B6');
+          pDot(209, 62, '#FDE047');
+          pDot(205, 66, '#F472B6');
+          pDot(214, 66, '#FDE047');
+        }
+
+        // Optional Wall Poster decor
+        if (decor.poster) {
+          px(124, 42, 16, 14, 'rgba(0,0,0,0.28)');
+          px(123, 41, 16, 14, '#1E293B');
+          px(124, 42, 14, 12, '#0F172A');
+          px(125, 49, 6, 5, '#334155');
+          px(130, 47, 7, 7, '#475569');
+          pDot(127, 44, '#FDE047');
+          pDot(134, 44, '#38BDF8');
+        }
+
+        // Night / Sleep room dimming before warm lights
+        if (isSleepDark) {
+          pCtx.fillStyle = 'rgba(6, 10, 24, 0.36)';
+          pCtx.fillRect(0, 0, PW, PH);
+        }
+
+        // Twinkling Fairy-Light Garland decor
+        if (decor.garland) {
+          const gColors = ['#FDE047', '#F472B6', '#38BDF8', '#4ADE80'];
+          for (let gx = 10; gx < PW - 8; gx += 16) {
+            const gy = 5 + Math.round(Math.sin(gx * 0.14) * 2);
+            px(gx, gy - 1, 16, 1, '#334155');
+            const c = gColors[(Math.floor(gx / 16) + Math.floor(t * 2)) % gColors.length];
+            px(gx + 6, gy, 2, 2, c);
+            if (isSleepDark) {
+              pCtx.fillStyle = 'rgba(253, 224, 71, 0.14)';
+              pCtx.fillRect(gx + 4, gy - 2, 6, 6);
+            }
+          }
+        }
+
+        // Hanging Warm Lamp with smooth radial glow (turns off during SLEEPING or when toggled off)
+        px(164, 0, 2, 18, '#171311');
+        px(157, 18, 16, 3, isSleepDark ? '#334155' : '#B45309');
+        pxGrad(154, 21, 22, 6, isSleepDark ? '#475569' : '#FBBF24', isSleepDark ? '#334155' : '#F59E0B', isSleepDark ? '#1E293B' : '#B45309');
+        px(161, 27, 8, 3, isSleepDark ? '#64748B' : '#FEF08A');
+        if (!isSleepDark) {
+          const lGlow = pCtx.createRadialGradient(165, 29, 3, 165, 45, 55);
+          lGlow.addColorStop(0, 'rgba(253, 224, 71, 0.22)');
+          lGlow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+          pCtx.fillStyle = lGlow;
+          pCtx.fillRect(105, 22, 120, 72);
+        }
+      }
+
+      function drawDetailedPixelDragon(cx, cy, mood, activity, t) {
+        const effectiveMood = fallTimer > 0 ? (fallReason === 'hurt' ? 'SAD' : 'ANGRY') : mood;
+        const palettes = {
+          HAPPY: {
+            out: '#08332E', shadow: '#117A71', mid: '#2EC4B6', light: '#66E3D7', spec: '#B2F7EF',
+            belly: '#E6FBF8', bellyMid: '#B8EFE9', bellyDark: '#7AD7CD',
+            horn: '#FFBF69', hornDark: '#D97706', wing: '#FF9F1C', wingDark: '#C26D0A', iris: '#10B981'
+          },
+          SAD: {
+            out: '#161F4D', shadow: '#33489E', mid: '#5C7AEA', light: '#88A1FF', spec: '#C7D2FE',
+            belly: '#E0E7FF', bellyMid: '#C0CEFF', bellyDark: '#8FA8FF',
+            horn: '#94A3B8', hornDark: '#64748B', wing: '#7B93E8', wingDark: '#4C64BD', iris: '#60A5FA'
+          },
+          ANGRY: {
+            out: '#42080E', shadow: '#9E1924', mid: '#E63946', light: '#FF6B78', spec: '#FFB3BA',
+            belly: '#FFE5B4', bellyMid: '#F9C784', bellyDark: '#E09F5A',
+            horn: '#FFB703', hornDark: '#B45309', wing: '#FF7F11', wingDark: '#B84B00', iris: '#F59E0B'
+          }
+        };
+        const pal = palettes[effectiveMood];
+        const isLighting = activity === 'INDOOR' && homeRoutine === 'LIGHTING_FIRE' && !isPickedUp && fallTimer <= 0;
+        const isCooking = activity === 'INDOOR' && homeRoutine === 'COOKING' && !isPickedUp && fallTimer <= 0;
+        const isWatering = activity === 'INDOOR' && homeRoutine === 'WATERING_PLANT' && !isPickedUp && fallTimer <= 0;
+        const isWindowWatch = activity === 'INDOOR' && homeRoutine === 'WINDOW_WATCH' && !isPickedUp && fallTimer <= 0;
+        const isWalkingToFire = isLighting && cx > 60;
+        const isWalkingToCook = isCooking && cx > 60;
+        const isWalkingToPlant = isWatering && cx < 172;
+        const isWalkingToWindow = isWindowWatch && Math.abs(cx - 84) > 3;
+        const isBendingToFire = isLighting && !isWalkingToFire && routineTimer > 2.2;
+        const facingLeft = isLighting || isCooking || (isWindowWatch && cx > 86);
+
+        const isFlying = activity === 'FLYING' || isPickedUp;
+        const isWalking = (activity === 'WALKING' || (activity === 'INDOOR' && homeRoutine === 'CLEANING') || isWalkingToFire || isWalkingToCook || isWalkingToPlant || isWalkingToWindow) && !isPickedUp && fallTimer <= 0;
+
+        const shadowW = isPickedUp ? 16 : isFlying ? 20 : 30;
+        px(Math.round(cx) - Math.floor(shadowW / 2), groundY + 19, shadowW, 3, 'rgba(0,0,0,0.28)');
+
+        const isSitting = activity === 'INDOOR' && (homeRoutine === 'READING_COCOA' || homeRoutine === 'SLEEPING') && !isPickedUp && fallTimer <= 0;
+        const isDancing = activity === 'INDOOR' && homeRoutine === 'DANCING' && !isPickedUp && fallTimer <= 0;
+        const danceShiftX = isDancing ? Math.round(Math.sin(t * 7) * 3) : 0;
+
+        const bob = isPickedUp
+          ? Math.round(Math.sin(t * 14) * 1)
+          : fallTimer > 0
+            ? 9
+            : isBendingToFire
+              ? 6 + Math.round(Math.sin(t * 6) * 0.6)
+              : isSitting
+                ? 4 + Math.round(Math.sin(t * 2) * 0.6)
+                : isDancing
+                  ? -Math.round(Math.abs(Math.sin(t * 11)) * 3)
+                  : isFlying
+                    ? Math.round(Math.sin(t * 6) * 3)
+                    : isWalking
+                      ? -Math.round(Math.abs(Math.sin(t * 8)) * 2)
+                      : Math.round(Math.sin(t * 2.5) * 1);
+
+        const drawCx = Math.round(cx + danceShiftX);
+        const drawCy = Math.round((activity === 'FLYING' && !isPickedUp ? cy - 16 : cy) + bob);
+
+        pCtx.save();
+        pCtx.translate(drawCx, drawCy);
+        if (facingLeft) {
+          pCtx.scale(-1, 1);
+        }
+        if (fallTimer > 0) {
+          pCtx.rotate(-Math.PI / 2);
+        } else if (isBendingToFire) {
+          pCtx.translate(0, 12);
+          pCtx.rotate(0.32);
+          pCtx.translate(0, -12);
+        }
+        const bx = 0;
+        const by = 0;
+
+        if (isFlying) {
+          const s1 = PW - (Math.floor(t * 130) % (PW + 28));
+          pCtx.fillStyle = 'rgba(255,255,255,0.35)';
+          pCtx.fillRect(s1 - drawCx, -16, 14, 1);
+        }
+
+        // Wing with multi-stop gradient & bone claw
+        const wingUp = isFlying ? Math.sin(t * 13) > 0 : false;
+        if (wingUp) {
+          px(bx - 18, by - 25, 14, 16, pal.out);
+          pxGrad(bx - 17, by - 24, 12, 14, pal.belly, pal.wing, pal.wingDark);
+          px(bx - 17, by - 25, 2, 12, pal.hornDark);
+          pDot(bx - 18, by - 26, pal.belly);
+        } else {
+          px(bx - 22, by - 9, 17, 13, pal.out);
+          pxGrad(bx - 21, by - 8, 15, 11, pal.horn, pal.wing, pal.wingDark);
+          px(bx - 21, by - 8, 11, 2, pal.hornDark);
+          pDot(bx - 22, by - 9, pal.belly);
+        }
+
+        // Tail with gradient & spine spikes
+        const tw = Math.round(Math.sin(t * (isWalking ? 6 : 3)) * 1);
+        px(bx - 26, by + 5 + tw, 13, 7, pal.out);
+        pxGrad(bx - 25, by + 6 + tw, 12, 5, pal.light, pal.mid, pal.shadow);
+        px(bx - 33, by + 2 + tw, 8, 5, pal.out);
+        pxGrad(bx - 32, by + 3 + tw, 7, 3, pal.spec, pal.mid, pal.shadow);
+        px(bx - 22, by + 4 + tw, 2, 2, pal.horn);
+        px(bx - 28, by + 1 + tw, 2, 2, pal.horn);
+        px(bx - 37, by + tw, 4, 7, pal.out);
+        pxGrad(bx - 36, by + 1 + tw, 3, 5, pal.belly, pal.horn, pal.hornDark);
+
+        // Spine ridge
+        for (let i = 0; i < 4; i++) {
+          const sx = bx - 13 - (i === 3 ? 1 : 0);
+          const sy = by - 10 + i * 5;
+          px(sx - 2, sy, 4, 3, pal.out);
+          px(sx - 1, sy + 1, 2, 2, pal.horn);
+          pDot(sx - 2, sy + 1, pal.belly);
+        }
+
+        // Torso & belly with rich multi-stop gradient
+        px(bx - 12, by - 7, 24, 23, pal.out);
+        pxGrad(bx - 11, by - 6, 22, 21, pal.spec, pal.mid, pal.shadow);
+        pxGrad(bx - 9, by - 4, 13, 11, pal.spec, pal.light, pal.mid);
+        pDot(bx - 6, by + 5, pal.shadow);
+        pDot(bx - 8, by + 8, pal.shadow);
+
+        pxGrad(bx - 1, by - 1, 11, 15, pal.belly, pal.bellyMid, pal.bellyDark);
+        for (let r = 0; r < 4; r++) {
+          px(bx, by + 2 + r * 3, 9, 1, pal.bellyDark);
+        }
+
+        // Cozy pillow under dragon when sitting
+        if (isSitting) {
+          px(bx - 14, by + 12, 28, 6, '#581C87');
+          pxGrad(bx - 13, by + 13, 26, 4, '#A855F7', '#7E22CE', '#581C87');
+        }
+
+        // Legs with 3 claws (tucked forward when sitting, kicking when dancing/picked up)
+        if (isSitting) {
+          px(bx - 8, by + 10, 9, 6, pal.out);
+          pxGrad(bx - 7, by + 11, 7, 4, pal.mid, pal.shadow, pal.out);
+          px(bx + 3, by + 11, 10, 5, pal.out);
+          pxGrad(bx + 4, by + 12, 8, 3, pal.light, pal.mid, pal.shadow);
+          px(bx + 12, by + 14, 3, 1, pal.belly);
+        } else {
+          const step = isPickedUp
+            ? Math.round(Math.sin(t * 18) * 3)
+            : isDancing
+              ? Math.round(Math.sin(t * 11) * 4)
+              : isWalking
+                ? Math.round(Math.sin(t * 9) * 3)
+                : isFlying
+                  ? -2
+                  : 0;
+          px(bx - 10 + step, by + 13, 8, 7, pal.out);
+          pxGrad(bx - 9 + step, by + 13, 6, 6, pal.mid, pal.shadow, pal.out);
+          px(bx - 3 + step, by + 18, 3, 1, pal.belly);
+          px(bx + 2 - step, by + 13, 9, 7, pal.out);
+          pxGrad(bx + 3 - step, by + 13, 7, 6, pal.light, pal.mid, pal.shadow);
+          px(bx + 9 - step, by + 18, 3, 1, pal.belly);
+        }
+
+        // Maid Dress Skirt & Bodice when CLEANING
+        if (activity === 'INDOOR' && homeRoutine === 'CLEANING' && fallTimer <= 0 && !isPickedUp) {
+          px(bx - 12, by + 1, 24, 14, '#111827');
+          pxGrad(bx - 11, by + 2, 22, 12, '#374151', '#1F2937', '#111827');
+          px(bx - 12, by + 13, 24, 2, '#FFFFFF'); // Ruffled white hem
+          px(bx - 3, by + 2, 13, 11, '#FFFFFF');   // Crisp white apron
+          px(bx - 2, by + 3, 11, 9, '#F1F5F9');
+          px(bx - 6, by + 3, 4, 3, '#F472B6');    // Pink maid bow
+          pDot(bx - 5, by + 4, '#FBCFE8');
+        }
+
+        // Head & Neck
+        const hx = bx + (isFlying ? 3 : 1);
+        const hy = by - (isFlying ? 16 : 19);
+
+        px(bx - 4, by - 10, 11, 5, pal.out);
+        pxGrad(bx - 3, by - 9, 9, 4, pal.light, pal.mid, pal.shadow);
+        px(bx + 1, by - 8, 4, 3, pal.belly);
+
+        px(hx - 9, hy + 2, 5, 6, pal.out);
+        pxGrad(hx - 8, hy + 3, 4, 4, pal.horn, pal.wing, pal.wingDark);
+
+        px(hx - 5, hy - 9, 4, 8, pal.out);
+        pxGrad(hx - 4, hy - 8, 2, 6, pal.belly, pal.horn, pal.hornDark);
+        px(hx + 2, hy - 10, 4, 9, pal.out);
+        pxGrad(hx + 3, hy - 9, 2, 7, pal.belly, pal.horn, pal.hornDark);
+
+        px(hx - 8, hy - 3, 21, 16, pal.out);
+        pxGrad(hx - 7, hy - 2, 19, 14, pal.spec, pal.mid, pal.shadow);
+        pxGrad(hx - 5, hy, 12, 6, pal.spec, pal.light, pal.mid);
+
+        px(hx + 10, hy + 1, 9, 11, pal.out);
+        pxGrad(hx + 10, hy + 2, 8, 9, pal.light, pal.mid, pal.shadow);
+        pDot(hx + 16, hy + 3, pal.out);
+        pDot(hx + 15, hy + 3, pal.shadow);
+
+        const isBlink = (t % 4.3) > 4.15 || (activity === 'INDOOR' && homeRoutine === 'SLEEPING' && !isPickedUp && fallTimer <= 0);
+        if (fallTimer > 0) {
+          pDot(hx + 4, hy + 2, pal.out);
+          pDot(hx + 6, hy + 2, pal.out);
+          pDot(hx + 5, hy + 3, pal.out);
+          pDot(hx + 4, hy + 4, pal.out);
+          pDot(hx + 6, hy + 4, pal.out);
+        } else if (petHappyTimer > 0) {
+          // Happy squinting ^ ^ eye + extra blush!
+          pDot(hx + 3, hy + 3, pal.out);
+          pDot(hx + 4, hy + 2, pal.out);
+          pDot(hx + 5, hy + 2, pal.out);
+          pDot(hx + 6, hy + 3, pal.out);
+          px(hx + 1, hy + 6, 3, 2, '#FF8FA3');
+        } else if (isBlink) {
+          px(hx + 3, hy + 3, 5, 1, pal.out);
+        } else {
+          px(hx + 3, hy + 1, 5, 5, '#FFFFFF');
+          px(hx + 4, hy + 2, 3, 4, pal.iris);
+          px(hx + 5, hy + 2, 1, 3, '#0F172A');
+          pDot(hx + 6, hy + 1, '#FFFFFF');
+        }
+
+        if (effectiveMood === 'HAPPY') {
+          px(hx + 2, hy + 7, 2, 1, '#FF8FA3');
+          px(hx + 11, hy + 8, 5, 1, pal.out);
+          pDot(hx + 16, hy + 7, pal.out);
+          pDot(hx + 13, hy + 9, '#FFFFFF');
+        } else if (effectiveMood === 'SAD') {
+          pDot(hx + 3, hy, pal.out);
+          pDot(hx + 4, hy - 1, pal.out);
+          px(hx + 11, hy + 9, 5, 1, pal.out);
+          pDot(hx + 16, hy + 10, pal.out);
+          pDot(hx + 3, hy + 7, '#7CE8FF');
+          pDot(hx + 3, hy + 8, '#38BDF8');
+        } else {
+          px(hx + 3, hy - 1, 2, 1, pal.out);
+          pDot(hx + 5, hy, pal.out);
+          px(hx + 11, hy + 8, 6, 1, pal.out);
+          pDot(hx + 12, hy + 9, '#FFFFFF');
+          pDot(hx + 15, hy + 9, '#FFFFFF');
+          const flick = Math.sin(t * 14) > 0 ? 1 : 0;
+          px(hx + 20, hy + 3 - flick, 4, 4, '#FF9F1C');
+          px(hx + 22, hy + 2 - flick, 3, 3, '#FEF08A');
+          pDot(hx + 25, hy + 2 - flick, '#FFFFFF');
+        }
+
+        // --- Articulated Arms & Hands (always visible!) ---
+        const armWave = isPickedUp
+          ? Math.round(Math.sin(t * 18) * 5)
+          : isDancing
+            ? Math.round(Math.sin(t * 11) * 6)
+            : isWalking
+              ? Math.round(Math.sin(t * 9) * 2)
+              : Math.round(Math.sin(t * 2.5) * 1);
+
+        // Back/Left Arm
+        const ayL = by + (isBendingToFire ? 4 : isDancing ? -4 - armWave : isPickedUp ? -5 + armWave : 1 + armWave);
+        const axL = bx + (isBendingToFire ? 10 : 7);
+        px(axL, ayL, 7, 4, pal.out);
+        pxGrad(axL + 1, ayL + 1, 5, 2, pal.light, pal.mid, pal.shadow);
+        pDot(axL + 6, ayL + 1, pal.belly); // Tiny claws
+        pDot(axL + 6, ayL + 2, pal.belly);
+
+        // Front/Right Arm (with puffy maid sleeve when cleaning!)
+        const ayR = by + (isBendingToFire ? 5 : isDancing ? -4 + armWave : isPickedUp ? -5 - armWave : 2 - armWave);
+        if (activity === 'INDOOR' && homeRoutine === 'CLEANING' && fallTimer <= 0 && !isPickedUp) {
+          px(bx - 4, ayR - 1, 5, 5, '#FFFFFF'); // Puffy maid sleeve
+        }
+        px(bx - 2, ayR, 8, 4, pal.out);
+        pxGrad(bx - 1, ayR + 1, 6, 2, pal.spec, pal.light, pal.mid);
+        pDot(bx + 5, ayR + 1, pal.belly); // Tiny claws
+        pDot(bx + 5, ayR + 2, pal.belly);
+
+        // --- Indoor Props & Costumes ---
+        if (activity === 'INDOOR' && fallTimer <= 0 && !isPickedUp) {
+          if (homeRoutine === 'CLEANING') {
+            // Frilly Maid Headband
+            px(hx - 3, hy - 5, 12, 2, '#FFFFFF');
+            pDot(hx - 2, hy - 6, '#F8FAFC');
+            pDot(hx + 2, hy - 6, '#F8FAFC');
+            pDot(hx + 6, hy - 6, '#F8FAFC');
+            // Pixel Broom held in hands!
+            const sweep = Math.round(Math.sin(t * 10) * 3);
+            px(bx + 10, by + 1, 2, 17, '#92400E');
+            px(bx + 8 + sweep, by + 16, 7, 4, '#FBBF24');
+            px(bx + 9 + sweep, by + 19, 5, 1, '#FDE68A');
+            pDot(bx + 15 + sweep, by + 17, '#E2E8F0');
+          } else if (homeRoutine === 'READING_COCOA') {
+            // Open Pixel Book held in left paw
+            px(bx + 10, by + 2, 10, 8, '#78350F');
+            px(bx + 11, by + 3, 4, 6, '#FEF3C7');
+            px(bx + 16, by + 3, 3, 6, '#FEF3C7');
+            pDot(bx + 12, by + 5, '#94A3B8');
+            // Steaming Mug of Hot Cocoa with handle & whipped cream
+            px(bx + 3, by - 4, 6, 6, '#9F1239');
+            pxGrad(bx + 4, by - 3, 4, 4, '#FB7185', '#E11D48', '#9F1239');
+            px(bx + 2, by - 3, 2, 3, '#E11D48'); // Mug handle
+            px(bx + 4, by - 4, 4, 1, '#FFFFFF'); // Whipped cream
+            pDot(bx + 5, by - 3, '#78350F');
+            const steam = Math.round(t * 4) % 3;
+            pDot(bx + 6, by - 6 - steam, 'rgba(255,255,255,0.75)');
+          } else if (homeRoutine === 'DANCING') {
+            // Floating pixel music notes!
+            const n1 = Math.round((t * 10) % 10);
+            const n2 = Math.round(((t + 0.5) * 10) % 10);
+            pCtx.fillStyle = '#FDE047';
+            pCtx.font = '8px monospace';
+            pCtx.fillText('♪', hx - 14, hy - 4 - n1);
+            pCtx.fillStyle = '#38BDF8';
+            pCtx.fillText('♫', hx + 16, hy - 6 - n2);
+          } else if (homeRoutine === 'LIGHTING_FIRE') {
+            if (isBendingToFire) {
+              // Kindling stick & flame jet directed right into the hearth!
+              px(bx + 16, by + 5, 6, 2, '#92400E');
+              const fLen = 7 + Math.round(Math.sin(t * 18) * 3);
+              px(hx + 20, hy + 6, fLen, 3, '#F97316');
+              px(hx + 21, hy + 7, fLen - 2, 1, '#FEF08A');
+              pDot(hx + 22 + fLen, hy + 5 + Math.round(Math.sin(t * 25)), '#FDE047');
+            } else if (fireIgnited) {
+              // Warmth sparkle after successfully lighting the fire
+              const spY = Math.round((t * 8) % 6);
+              pDot(hx + 18, hy - 2 - spY, '#FDE047');
+            }
+          } else if (homeRoutine === 'COOKING') {
+            // Crisp white chef hat
+            px(hx - 4, hy - 7, 13, 3, '#FFFFFF');
+            px(hx - 5, hy - 12, 15, 6, '#F8FAFC');
+            px(hx - 3, hy - 13, 11, 2, '#FFFFFF');
+            px(hx - 3, hy - 7, 11, 1, '#CBD5E1');
+            // Roasting stick with marshmallow!
+            const bobStick = Math.round(Math.sin(t * 5) * 1);
+            px(bx + 12, by + 3 + bobStick, 13, 1, '#92400E');
+            px(bx + 24, by + 2 + bobStick, 3, 3, '#FFFFFF');
+            pDot(bx + 25, by + 3 + bobStick, '#FDE68A');
+          } else if (homeRoutine === 'WATERING_PLANT') {
+            // Blue watering can + falling water drops onto cactus!
+            px(bx + 11, by + 1, 7, 5, '#0284C7');
+            px(bx + 12, by + 2, 5, 3, '#38BDF8');
+            px(bx + 18, by, 4, 2, '#0284C7');
+            const drop = Math.round(t * 14) % 8;
+            pDot(bx + 23, by + 2 + drop, '#7DD3FC');
+            pDot(bx + 24, by + 4 + ((drop + 3) % 7), '#38BDF8');
+          } else if (homeRoutine === 'WINDOW_WATCH') {
+            // Little amazement bubble looking out window
+            pDot(hx + 16, hy - 5, (isStorm && getEnv().season !== 'WINTER') ? '#FDE047' : '#FFFFFF');
+          } else if (homeRoutine === 'SLEEPING') {
+            // Cozy plaid blanket tucked over dragon
+            px(bx - 13, by + 2, 24, 13, '#312E81');
+            pxGrad(bx - 12, by + 3, 22, 11, '#6366F1', '#4338CA', '#312E81');
+            px(bx - 12, by + 7, 22, 2, '#2EC4B6');
+            px(bx - 5, by + 3, 2, 11, '#F472B6');
+            px(bx + 3, by + 3, 2, 11, '#F472B6');
+            const zOff = Math.round((t * 6) % 10);
+            pCtx.fillStyle = '#E2E8F0';
+            pCtx.font = '7px monospace';
+            pCtx.fillText('z', hx + 12, hy - 6 - zOff);
+            pCtx.fillText('Z', hx + 18, hy - 12 - zOff);
+          }
+        }
+
+        // --- Wardrobe Accessories ---
+        const curEnv = getEnv();
+        const activeAcc = appState.accessory === 'auto'
+          ? (curEnv.season === 'WINTER' ? 'scarf' : 'none')
+          : (appState.accessory || 'none');
+        if (activeAcc === 'scarf') {
+          px(bx - 4, by - 9, 12, 4, '#DC2626');
+          px(bx - 2, by - 9, 3, 4, '#FDE047');
+          px(bx - 7, by - 6, 4, 9, '#B91C1C');
+          px(bx - 7, by + 1, 4, 2, '#FDE047');
+        } else if (activeAcc === 'glasses') {
+          px(hx + 2, hy + 1, 10, 4, '#0F172A');
+          px(hx + 3, hy + 2, 5, 2, '#1E293B');
+          pDot(hx + 4, hy + 2, '#FFFFFF');
+        } else if (activeAcc === 'hat' && !(activity === 'INDOOR' && (homeRoutine === 'CLEANING' || homeRoutine === 'COOKING'))) {
+          px(hx - 8, hy - 4, 21, 2, '#FDE68A');
+          px(hx - 4, hy - 9, 13, 5, '#F59E0B');
+          px(hx - 4, hy - 5, 13, 1, '#DC2626');
+        } else if (activeAcc === 'crown' && !(activity === 'INDOOR' && (homeRoutine === 'CLEANING' || homeRoutine === 'COOKING'))) {
+          px(hx - 2, hy - 6, 11, 3, '#FBBF24');
+          px(hx - 2, hy - 9, 2, 3, '#FDE047');
+          px(hx + 2, hy - 10, 3, 4, '#FDE047');
+          px(hx + 7, hy - 9, 2, 3, '#FDE047');
+          pDot(hx + 3, hy - 5, '#EF4444');
+        }
+
+        pCtx.restore();
+      }
+
+      function drawPixelWeather(env, activity, dt) {
+        if (activity === 'INDOOR') return;
+        const speedFactor = (activity === 'FLYING' ? 2.2 : 1.0) * (isStorm ? 1.8 : 1.0);
+        for (const p of particles) {
+          p.y += p.speed * dt * (isStorm ? 1.6 : 1.0);
+          p.x += (p.drift - (activity === 'FLYING' ? 36 : isStorm ? 26 : 0)) * dt * speedFactor;
+          if (p.y > PH - 6) { p.y = -2; p.x = Math.random() * PW; }
+          if (p.x < 0) p.x = PW - 1;
+          if (p.x >= PW) p.x = 0;
+
+          if ((isStorm || isRaining) && env.season !== 'WINTER') {
+            px(p.x, p.y, 1, isStorm ? 3 : 2, '#93C5FD');
+          } else if (env.season === 'WINTER') {
+            px(p.x, p.y, isStorm ? 2 : 1, 1, '#FFFFFF');
+          } else if (env.season === 'SPRING') {
+            px(p.x, p.y, 2, 1, '#FFB7C5');
+          } else if (env.season === 'AUTUMN') {
+            const c = ['#E76F51', '#F4A261', '#E9C46A'];
+            px(p.x, p.y, 2, 1, c[p.seed % c.length]);
+          }
+        }
+      }
+
+      let lastTs = performance.now();
+      function frame(ts) {
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        const t = ts / 1000;
+        const env = getEnv();
+        const pet = getActivePet();
+        const mood = getMoodForPet(pet);
+
+        if (fallTimer > 0) fallTimer = Math.max(0, fallTimer - dt);
+        if (petHappyTimer > 0) petHappyTimer = Math.max(0, petHappyTimer - dt);
+        if (plantBloomTimer > 0) plantBloomTimer = Math.max(0, plantBloomTimer - dt);
+        if (lightningFlash > 0) lightningFlash = Math.max(0, lightningFlash - dt * 2.8);
+        if (isStorm && env.season !== 'WINTER' && Math.random() < dt * 0.45) {
+          lightningFlash = 0.9;
+        } else if (env.season === 'WINTER') {
+          lightningFlash = 0;
+        }
+
+        // Smooth gravity return to floor after dropping from pickup
+        if (!isPickedUp && petY < groundY) {
+          dropVelocity += 260 * dt;
+          petY = Math.min(groundY, petY + dropVelocity * dt);
+          if (petY >= groundY && pendingQuickDropFall) {
+            pendingQuickDropFall = false;
+            fallReason = 'hurt';
+            fallTimer = 3.2;
+            showScoldBubble('🥺 Зачем ты так со мной, хозяин?');
+            const activeP = getActivePet();
+            activeP.lastActionText = 'Дракончик упал: «Зачем ты так со мной, хозяин?»';
+            saveState();
+            updateUI();
+            playTone(260, 140, 0.22);
+          }
+        } else if (!isPickedUp && petY > groundY) {
+          petY = Math.max(groundY, petY - 120 * dt);
+        }
+
+        pCtx.clearRect(0, 0, PW, PH);
+
+        // Autonomous Home Routine & Fireplace Simulation
+        if (pet.activity === 'INDOOR' && !isPickedUp && fallTimer <= 0) {
+          if (homeRoutine !== 'LIGHTING_FIRE') {
+            fireFuel = Math.max(0, fireFuel - dt * 1.4);
+          }
+          routineTimer -= dt;
+          if (fireFuel <= 0 && homeRoutine !== 'LIGHTING_FIRE' && homeRoutine !== 'CHOPPING_WOOD') {
+            if (woodSupply > 0) {
+              homeRoutine = 'LIGHTING_FIRE';
+              routineTimer = 6.5;
+              fireIgnited = false;
+              if (petX < 68) petX = 82;
+            } else {
+              homeRoutine = 'CHOPPING_WOOD';
+              routineTimer = 5.5;
+            }
+          } else {
+            if (homeRoutine === 'LIGHTING_FIRE') {
+              if (petX > 58) {
+                petX = Math.max(58, petX - dt * 42);
+              }
+              if (!fireIgnited && routineTimer <= 2.2) {
+                fireIgnited = true;
+                fireFuel = 100;
+                woodSupply = Math.max(0, woodSupply - 1);
+                spawnReaction('🔥', petX / PW, 0.46);
+              }
+            }
+            if (homeRoutine === 'COOKING' && petX > 58) {
+              petX = Math.max(58, petX - dt * 42);
+            } else if (homeRoutine === 'WATERING_PLANT') {
+              if (petX < 174) petX = Math.min(174, petX + dt * 42);
+              else if (plantBloomTimer <= 0 && routineTimer < 7) plantBloomTimer = 60;
+            } else if (homeRoutine === 'WINDOW_WATCH') {
+              if (petX > 85) petX = Math.max(85, petX - dt * 40);
+              else if (petX < 83) petX = Math.min(83, petX + dt * 40);
+            }
+            if (routineTimer <= 0) {
+              if (homeRoutine === 'CHOPPING_WOOD') {
+                woodSupply = 4;
+              }
+              const pool = env.phase.id === 'NIGHT'
+                ? ['SLEEPING', 'READING_COCOA', 'COOKING', 'SLEEPING']
+                : isStorm
+                  ? ['WINDOW_WATCH', 'COOKING', 'READING_COCOA', 'CLEANING']
+                  : ['CLEANING', 'DANCING', 'READING_COCOA', 'COOKING', 'WATERING_PLANT', 'IDLE', 'SLEEPING'];
+              homeRoutine = pool[Math.floor(Math.random() * pool.length)];
+              routineTimer = 10 + Math.random() * 6;
+              if (homeRoutine === 'CLEANING') petX = PW * 0.48;
+              else if (homeRoutine === 'READING_COCOA' || homeRoutine === 'SLEEPING') petX = PW * 0.54;
+            }
+          }
+          if (homeRoutine === 'CLEANING') {
+            petX = PW * 0.50 + Math.sin(t * 1.4) * 26;
+          }
+        }
+
+        if (pet.activity === 'INDOOR') {
+          drawPixelInterior(env, t);
+        } else {
+          const cloudSpeed = pet.activity === 'FLYING' ? 5.0 : pet.activity === 'WALKING' ? 1.8 : 0.6;
+          const groundSpeed = pet.activity === 'FLYING' ? 48 : pet.activity === 'WALKING' ? 18 : 0;
+          drawPixelSky(env);
+          drawPixelCelestial(env);
+          drawPixelStarsOrClouds(env, t, cloudSpeed);
+          drawPixelOutdoorGround(env, pet.activity, t, groundSpeed);
+        }
+
+        if (!(pet.activity === 'INDOOR' && homeRoutine === 'CHOPPING_WOOD' && !isPickedUp && fallTimer <= 0)) {
+          drawDetailedPixelDragon(petX, petY, mood, pet.activity, t);
+        }
+        drawPixelWeather(env, pet.activity, dt);
+
+        // Mini-game update & pixel render
+        if (miniGame.active) {
+          miniGame.timer -= dt;
+          if (miniGame.timer <= 0) {
+            miniGame.active = false;
+            const petMG = getActivePet();
+            petMG.lastActionText = `Мини-игра завершена! Поймано: ${miniGame.score}`;
+            showToast(`🎉 Поймано: ${miniGame.score}! (+Радость)`);
+            updateUI();
+          } else {
+            for (const tg of miniGame.targets) {
+              tg.x += tg.vx * dt;
+              tg.y += tg.vy * dt;
+              if (miniGame.type === 'SNOWBALLS') {
+                tg.vy += 45 * dt;
+                if (tg.y > PH - 10 || tg.x < 4 || tg.x > PW - 4) {
+                  tg.x = Math.random() > 0.5 ? 8 : PW - 8;
+                  tg.y = 45 + Math.random() * 35;
+                  tg.vx = (tg.x < 20 ? 1 : -1) * (42 + Math.random() * 25);
+                  tg.vy = -42 - Math.random() * 22;
+                }
+                px(tg.x - 3, tg.y - 3, 6, 6, '#CBD5E1');
+                px(tg.x - 2, tg.y - 2, 4, 4, '#FFFFFF');
+              } else {
+                if (tg.x < 12 || tg.x > PW - 12) tg.vx *= -1;
+                if (tg.y < 14 || tg.y > PH - 20) tg.vy *= -1;
+                const glowR = Math.sin(t * 8 + tg.phase) > 0 ? 4 : 3;
+                pCtx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+                pCtx.fillRect(Math.round(tg.x - glowR), Math.round(tg.y - glowR), glowR * 2, glowR * 2);
+                px(tg.x - 1, tg.y - 1, 2, 2, '#FEF08A');
+              }
+            }
+            pCtx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            pCtx.fillRect(4, 4, 86, 12);
+            pCtx.fillStyle = '#FEF08A';
+            pCtx.font = '7px monospace';
+            pCtx.fillText(
+              `${miniGame.type === 'FIREFLIES' ? 'СВЕТЛ.' : 'СНЕЖКИ'}: ${miniGame.score}  ${Math.ceil(miniGame.timer)}с`,
+              8,
+              12
+            );
+          }
+        }
+
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(pCanvas, 0, 0, canvas.width, canvas.height);
+
+        for (let i = reactions.length - 1; i >= 0; i--) {
+          const r = reactions[i];
+          r.y += r.vy * dt;
+          r.life -= dt * 0.9;
+          if (r.life <= 0) {
+            reactions.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = clamp(r.life, 0, 1);
+          ctx.font = `${Math.round(canvas.height * 0.11)}px sans-serif`;
+          ctx.fillText(r.emoji, r.x * canvas.width, r.y * canvas.height);
+          ctx.restore();
+        }
+
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+
+      // Event Listeners
+      document.getElementById('btnBackToMine').addEventListener('click', () => {
+        appState.viewingFriendId = null;
+        saveState();
+        updateUI();
+        showToast('Возврат к вашему дракончику');
+      });
+
+      document.getElementById('addFriendForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('friendNameInput');
+        const select = document.getElementById('friendActivitySelect');
+        const name = input.value.trim();
+        if (!name) return;
+
+        const newFriend = {
+          id: 'f_' + Date.now(),
+          name,
+          hunger: 75,
+          thirst: 75,
+          funLevel: 80,
+          activity: select.value,
+          installedAt: Date.now(),
+          bonusHours: 0,
+          lastActionText: `${name}: ${ACTIVITIES[select.value].friendLabel}`
+        };
+        appState.friends.unshift(newFriend);
+        appState.viewingFriendId = newFriend.id;
+        input.value = '';
+        saveState();
+        updateUI();
+        showToast(`Друг ${name} добавлен!`);
+        playTone(480, 720);
+      });
+
+      document.getElementById('btnFeed').addEventListener('click', () => {
+        const pet = getActivePet();
+        pet.hunger = clamp(pet.hunger + 25, 0, 100);
+        pet.lastActionText = appState.viewingFriendId ? `Вы покормили дракончика (${pet.name})!` : 'Ням! Дракончик вкусно поел';
+        saveState();
+        updateUI();
+        spawnReaction('🍖');
+        showToast('Ням! +25% сытости');
+        playTone(380, 580);
+      });
+
+      document.getElementById('btnDrink').addEventListener('click', () => {
+        const pet = getActivePet();
+        pet.thirst = clamp(pet.thirst + 30, 0, 100);
+        pet.lastActionText = appState.viewingFriendId ? `Вы напоили дракончика (${pet.name})!` : 'Буль-буль! Дракончик напился';
+        saveState();
+        updateUI();
+        spawnReaction('💧');
+        showToast('Буль-буль! +30% жажды');
+        playTone(440, 680);
+      });
+
+      document.getElementById('btnPlay').addEventListener('click', () => {
+        const pet = getActivePet();
+        pet.funLevel = clamp(pet.funLevel + 28, 0, 100);
+        pet.hunger = clamp(pet.hunger - 2, 0, 100);
+        pet.thirst = clamp(pet.thirst - 2, 0, 100);
+        pet.lastActionText = appState.viewingFriendId ? `Вы поиграли с дракончиком (${pet.name})!` : 'Ура! Весело поиграли';
+        saveState();
+        updateUI();
+        spawnReaction('🎾');
+        showToast('Ура! +28% радости');
+        playTone(520, 780);
+      });
+
+      // Gentle stat decay (~4-5% per simulated hour)
+      document.getElementById('btnPassTime').addEventListener('click', () => {
+        const pet = getActivePet();
+        pet.hunger = clamp(pet.hunger - 4, 0, 100);
+        pet.thirst = clamp(pet.thirst - 5, 0, 100);
+        pet.funLevel = clamp(pet.funLevel - 4, 0, 100);
+        pet.bonusHours = Number(pet.bonusHours || 0) + 1;
+        pet.lastActionText = 'Прошёл час — показатели плавно снизились';
+        saveState();
+        updateUI();
+        playTone(300, 220);
+      });
+
+      document.getElementById('btnGameFireflies').addEventListener('click', () => startMiniGame('FIREFLIES'));
+      document.getElementById('btnGameSnowballs').addEventListener('click', () => startMiniGame('SNOWBALLS'));
+
+      document.querySelectorAll('.acc-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appState.accessory = btn.dataset.acc;
+          saveState();
+          updateUI();
+          playTone(460, 580, 0.08);
+        });
+      });
+
+      document.getElementById('btnDecorGarland').addEventListener('click', () => {
+        appState.decor.garland = !appState.decor.garland;
+        saveState(); updateUI();
+      });
+      document.getElementById('btnDecorPoster').addEventListener('click', () => {
+        appState.decor.poster = !appState.decor.poster;
+        saveState(); updateUI();
+      });
+      document.getElementById('btnDecorLamp').addEventListener('click', () => {
+        appState.decor.lampOn = !appState.decor.lampOn;
+        saveState(); updateUI();
+      });
+      document.getElementById('btnToggleStorm').addEventListener('click', () => {
+        isStorm = !isStorm;
+        if (isStorm) {
+          lightningFlash = getEnv().season === 'WINTER' ? 0 : 0.85;
+          homeRoutine = 'WINDOW_WATCH';
+          routineTimer = 10;
+          getActivePet().activity = 'INDOOR';
+        }
+        updateUI();
+      });
+
+      document.getElementById('btnCycleRoutine').addEventListener('click', () => {
+        const pet = getActivePet();
+        pet.activity = 'INDOOR';
+        const order = ['CLEANING', 'COOKING', 'WATERING_PLANT', 'DANCING', 'READING_COCOA', 'WINDOW_WATCH', 'LIGHTING_FIRE', 'CHOPPING_WOOD', 'SLEEPING'];
+        const idx = order.indexOf(homeRoutine);
+        homeRoutine = order[(idx + 1) % order.length];
+        routineTimer = homeRoutine === 'LIGHTING_FIRE' ? 6.5 : 12;
+        if (homeRoutine === 'LIGHTING_FIRE') { fireFuel = 0; fireIgnited = false; woodSupply = Math.max(1, woodSupply); if (petX < 68) petX = 82; }
+        if (homeRoutine === 'CHOPPING_WOOD') { woodSupply = 0; }
+        pet.lastActionText = HOME_ROUTINE_LABELS[homeRoutine];
+        updateUI();
+        showToast(HOME_ROUTINE_LABELS[homeRoutine]);
+      });
+
+      document.getElementById('btnReset').addEventListener('click', () => {
+        appState = defaultState();
+        petX = PW * 0.52;
+        petY = groundY;
+        fallTimer = 0;
+        saveState();
+        updateUI();
+        showToast('Показатели и таймер сброшены');
+      });
+
+      document.getElementById('soundToggleBtn').addEventListener('click', (e) => {
+        soundEnabled = !soundEnabled;
+        e.currentTarget.textContent = soundEnabled ? '🔊 Звук: Вкл' : '🔇 Звук: Выкл';
+      });
+
+      document.querySelectorAll('.activity-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          gpsAutoActive = false;
+          if (gpsWatchId !== null && navigator.geolocation) {
+            navigator.geolocation.clearWatch(gpsWatchId);
+            gpsWatchId = null;
+          }
+          const pet = getActivePet();
+          pet.activity = btn.dataset.activity;
+          const labels = {
+            INDOOR: 'Дракончик зашёл в помещение',
+            OUTDOOR_IDLE: 'Дракончик вышел на улицу',
+            WALKING: 'Телефон идёт — дракончик шагает рядом!',
+            FLYING: 'Телефон едет — дракончик летит!'
+          };
+          pet.lastActionText = labels[pet.activity];
+          document.getElementById('gpsStatusLabel').textContent = 'Ручной режим активности';
+          saveState();
+          updateUI();
+        });
+      });
+
+      // Real Weather via Phone Geolocation + Open-Meteo WMO codes
+      function applyWmoWeather(code, tempC) {
+        const tStr = typeof tempC === 'number' ? ` (${Math.round(tempC)}°C)` : '';
+        isStorm = false;
+        isRaining = false;
+        lightningFlash = 0;
+
+        if ([95, 96, 99].includes(code)) {
+          isStorm = true;
+          lightningFlash = 0.85;
+          realWeatherText = `⛈️ Реальная гроза${tStr}`;
+          if (getEnv().season === 'WINTER') appState.simSeason = 'AUTUMN';
+        } else if ([71, 73, 75, 77, 85, 86].includes(code)) {
+          const heavySnow = [75, 86].includes(code);
+          isStorm = heavySnow;
+          realWeatherText = heavySnow ? `🌨️ Реальная метель${tStr}` : `❄️ Реальный снег${tStr}`;
+        } else if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) {
+          isRaining = true;
+          isStorm = [65, 82].includes(code);
+          realWeatherText = isStorm ? `🌧️ Сильный ливень${tStr}` : `🌦️ Реальный дождь${tStr}`;
+        } else {
+          realWeatherText = `☀️ Погода спокойная${tStr}`;
+        }
+
+        if (isStorm || isRaining) {
+          const pet = getActivePet();
+          if (pet.activity === 'INDOOR') {
+            homeRoutine = 'WINDOW_WATCH';
+            routineTimer = 10;
+          }
+        }
+        document.getElementById('realWeatherLabel').textContent = realWeatherText;
+        updateUI();
+        showToast(realWeatherText);
+      }
+
+      function fetchRealWeather() {
+        const lbl = document.getElementById('realWeatherLabel');
+        if (!navigator.geolocation) {
+          lbl.textContent = 'Геолокация не поддерживается — погода по сезону';
+          showToast('Геолокация недоступна');
+          return;
+        }
+        lbl.textContent = 'Определяем реальную погоду по GPS…';
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            try {
+              const { latitude, longitude } = pos.coords;
+              const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(4)}&longitude=${longitude.toFixed(4)}&current=weather_code,temperature_2m`;
+              const res = await fetch(url);
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              const data = await res.json();
+              const code = data && data.current ? Number(data.current.weather_code) : 0;
+              const temp = data && data.current ? Number(data.current.temperature_2m) : null;
+              applyWmoWeather(code, temp);
+            } catch (err) {
+              lbl.textContent = 'Не удалось загрузить погоду (офлайн) — включена сезонная';
+              showToast('Нет доступа к серверу погоды');
+            }
+          },
+          () => {
+            lbl.textContent = 'Доступ к GPS отклонён — погода по сезону';
+            showToast('Разрешите геолокацию для реальной погоды');
+          },
+          { enableHighAccuracy: false, timeout: 7000 }
+        );
+      }
+
+      document.getElementById('btnLiveWeather').addEventListener('click', fetchRealWeather);
+
+      document.getElementById('btnAutoGps').addEventListener('click', () => {
+        const statusEl = document.getElementById('gpsStatusLabel');
+        if (!navigator.geolocation) {
+          statusEl.textContent = 'Геолокация недоступна в этом браузере';
+          return;
+        }
+        gpsAutoActive = true;
+        statusEl.textContent = 'Запрашиваю GPS-датчик скорости...';
+        gpsWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            if (!gpsAutoActive) return;
+            const speedMs = pos.coords.speed || 0;
+            const kmh = speedMs * 3.6;
+            const pet = appState.myPet;
+            if (kmh >= 12) {
+              pet.activity = 'FLYING';
+              statusEl.textContent = `GPS: ~${kmh.toFixed(0)} км/ч — едет (летит)`;
+            } else if (kmh >= 1.5) {
+              pet.activity = 'WALKING';
+              statusEl.textContent = `GPS: ~${kmh.toFixed(1)} км/ч — идёт`;
+            } else {
+              pet.activity = 'INDOOR';
+              statusEl.textContent = 'GPS: на месте (в помещении)';
+            }
+            saveState();
+            updateUI();
+          },
+          () => {
+            statusEl.textContent = 'Нет доступа к GPS — используйте кнопки ниже';
+          },
+          { enableHighAccuracy: true, maximumAge: 5000 }
+        );
+      });
+
+      const modeRealBtn = document.getElementById('modeRealBtn');
+      const modeManualBtn = document.getElementById('modeManualBtn');
+      const manualControls = document.getElementById('manualControls');
+
+      modeRealBtn.addEventListener('click', () => {
+        useRealTime = true;
+        modeRealBtn.className = 'px-3 py-1 rounded-lg bg-teal-500 text-slate-950 transition cursor-pointer';
+        modeManualBtn.className = 'px-3 py-1 rounded-lg text-slate-300 hover:text-white transition cursor-pointer';
+        manualControls.classList.add('opacity-50', 'pointer-events-none');
+        updateUI();
+      });
+
+      modeManualBtn.addEventListener('click', () => {
+        useRealTime = false;
+        modeManualBtn.className = 'px-3 py-1 rounded-lg bg-teal-500 text-slate-950 transition cursor-pointer';
+        modeRealBtn.className = 'px-3 py-1 rounded-lg text-slate-300 hover:text-white transition cursor-pointer';
+        manualControls.classList.remove('opacity-50', 'pointer-events-none');
+        updateUI();
+      });
+
+      document.getElementById('hourSlider').addEventListener('input', (e) => {
+        manualHour = Number(e.target.value);
+        document.getElementById('hourSliderLabel').textContent = `${String(manualHour).padStart(2, '0')}:00`;
+        updateUI();
+      });
+
+      document.querySelectorAll('.season-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          manualSeason = btn.dataset.season;
+          updateUI();
+        });
+      });
+
+      updateUI();
+      setInterval(updateAgeLabelsOnly, 1000);
+      setInterval(updateUI, 15000);
+      // Very gentle real-time decay: -1% every 5 minutes
+      setInterval(() => {
+        const pet = appState.myPet;
+        pet.hunger = clamp(pet.hunger - 1, 0, 100);
+        pet.thirst = clamp(pet.thirst - 1, 0, 100);
+        pet.funLevel = clamp(pet.funLevel - 1, 0, 100);
+        saveState();
+        updateUI();
+      }, 300000);
+    })();
+  </script>
+</body>
+</html>
